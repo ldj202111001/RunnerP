@@ -28,12 +28,15 @@ start_phone.bat  app에서 npx expo start (개발 빌드 앱이 PC에서 JS를 �
 
 ## 실행
 
-처음 받은 PC에서:
-```
-cd app;    npm install
-```
-기록은 폰 안(`runner.db`)에 있으므로 PC 사이에 옮길 DB가 없다.
-FitRec 데이터셋(`ml/data/`, 약 3GB)도 git에 없다. 다시 학습할 때만 `ml/DATA.md`의 링크로 받는다.
+처음 받은 PC에서 (git에 없어서 코드 말고 따로 챙길 것):
+1. `git clone` 또는 `git pull` 후 `cd app; npm install`
+2. **`app/.env` 만들기 (필수)**: 다른 PC의 `app/.env`를 복사하거나, `app/.env.example`을 `app/.env`로 복사하고 `NAVER_MAP_CLIENT_ID=`에 키를 넣는다 (네이버 클라우드 플랫폼 > Maps > Application). 이미 폰에 설치한 앱은 빌드 때 키가 들어가 있으므로 이 파일은 이 PC에서 빌드할 때 쓰인다.
+3. 실행 확인: 폰과 PC가 같은 Wi-Fi → 루트의 `start_phone.bat` → 폰의 개발 빌드 앱으로 QR 스캔. 개발 빌드 앱은 PC를 바꿔도 다시 설치할 필요 없다 (네이티브 패키지를 바꿨을 때만 재빌드).
+4. APK를 이 PC에서 빌드할 때만: `cd app; npx eas-cli@latest login` (EAS 계정 로그인, 한 번만)
+5. 다시 학습할 때만: 파이썬 가상환경(`ml/README.md`의 `py -3.11 -m venv .venv` → `pip install -r requirements.txt`)과 FitRec 데이터셋(`ml/data/`, 약 3GB, `ml/DATA.md`의 링크)
+
+옮길 필요 없는 것: 기록 DB(폰 안 `runner.db`에 있음), `node_modules`(npm install로 생김).
+루트(`D:\RunnerProject`)에서 `npm`을 실행하지 않는다. 빈 `package-lock.json`·`node_modules`가 생기면 지운다 (앱 패키지는 `app/` 안).
 
 실행은 루트의 `start_phone.bat` (폰과 PC가 같은 Wi-Fi, 폰에 설치한 개발 빌드 앱으로 QR 스캔).
 
