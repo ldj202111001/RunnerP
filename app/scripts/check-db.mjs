@@ -15,7 +15,7 @@ const { analyzeProfile } = require(`${out}/engine/terrain.js`);
 const { NotFoundError, ValidationError } = require(`${out}/db/sqlite.js`);
 const { migrate, SCHEMA_VERSION } = require(`${out}/db/schema.js`);
 const { getProfile, updateProfile } = require(`${out}/db/profile.js`);
-const { createRun, deleteRun, getRun, listRuns, runHistory, summarizeRuns, PAGE_SIZE } = require(`${out}/db/runs.js`);
+const { createRun, deleteRun, getRun, listRuns, runHistory, saveFeedback, summarizeRuns, PAGE_SIZE } = require(`${out}/db/runs.js`);
 const { createGoal, currentGoal, updateGoal } = require(`${out}/db/goals.js`);
 const { recommendation } = require(`${out}/db/coach.js`);
 const zones = require(`${out}/engine/zones.js`);
@@ -332,6 +332,44 @@ await check('러너 성향 0–100: 0은 이지만, 50은 주 1회, 100은 더 �
   assert.equal((await getProfile(db)).intensity, 0);
   await assert.rejects(updateProfile(db, { intensity: 101 }), ValidationError);
   await assert.rejects(updateProfile(db, { intensity: 12.5 }), ValidationError);
+});
+
+await check('RPE 입력: 부하 = 분 × RPE, 메모, 지우기, 입력 검사', async () => {
+  const run = await createRun(db, runBody('2026-11-30T22:00:00Z', 5000, 30 * 60));
+  assert.equal(run.rpe, null);
+  assert.equal(run.avg_hr, null);
+  let r = await saveFeedback(db, run.id, { rpe: 7 });
+  assert.equal(r.rpe, 7);
+  assert.equal(r.load, 210);
+  r = await saveFeedback(db, run.id, { memo: '  다리가 무거웠음 ' });
+  assert.equal(r.memo, '다리가 무거웠음');
+  assert.equal(r.rpe, 7); // 보내지 않은 필드는 그대로
+  r = await saveFeedback(db, run.id, { rpe: null, memo: '' });
+  assert.equal(r.rpe, null);
+  assert.equal(r.load, null);
+  assert.equal(r.memo, null);
+  await assert.rejects(saveFeedback(db, run.id, { rpe: 11 }), ValidationError);
+  await assert.rejects(saveFeedback(db, run.id, { rpe: 6.5 }), ValidationError);
+  await assert.rejects(saveFeedback(db, 99999, { rpe: 5 }), NotFoundError);
+  await deleteRun(db, run.id);
+});
+
+await check('강도 판단 순서: 심박 → RPE → 페이스 (RPE를 입력하면 다음 추천이 바뀜)', async () => {
+  const lv = zones.estimateLevel([], 25 * 60, new Date());
+  const t = zones.zoneTable(lv.vdot, 190);
+  const wed = new Date(2026, 11, 2, 7);
+  const easyM = ((35 * 60) / ((t[1].paceSecPerKm[0] + t[1].paceSecPerKm[1]) / 2)) * 1000;
+  const at = (d) => new Date(wed.getTime() - d * 86400000);
+  const base = [20, 17, 15, 13, 10, 8, 6, 4].map((d) => ({ startedAt: at(d), distanceM: easyM, durationSec: 35 * 60, rpe: null }));
+  const yesterday = { startedAt: at(1), distanceM: easyM, durationSec: 35 * 60, rpe: null };
+  const goal = { type: 'IMPROVE', distanceKm: 10, targetDate: null };
+  const kind = (last, maxHr = 190) => recommendNext(goal, lv, [...base, last], maxHr, wed).kind;
+  assert.equal(kind(yesterday), 'INTERVAL'); // 페이스로는 이지 → 오늘 강한 훈련 가능
+  assert.equal(kind({ ...yesterday, rpe: 9 }), 'RECOVERY'); // 같은 러닝도 RPE 9면 회복
+  assert.equal(kind({ ...yesterday, rpe: 9, avgHr: 120 }), 'INTERVAL'); // 심박 우선: 120 = 최대의 63% = Z2
+  assert.equal(kind({ ...yesterday, avgHr: 175 }), 'RECOVERY'); // 175 = 92% = Z5
+  assert.equal(kind({ ...yesterday, rpe: 9, avgHr: 120 }, null), 'RECOVERY'); // 최대 심박을 모르면 RPE로
+  assert.equal(zones.zoneOfHr(150, 190), 3);
 });
 
 console.log(`\n${passed}개 통과${process.exitCode ? ', 실패 있음' : ''}`);

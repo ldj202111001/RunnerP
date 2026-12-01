@@ -142,6 +142,12 @@ export function zoneOfPace(table: ZoneInfo[], paceSecPerKm: number): Zone {
   return 1;
 }
 
+// 평균 심박이 최대 심박의 몇 %인지로 존 (zoneTable의 hrPct 경계와 같음)
+export function zoneOfHr(avgHr: number, maxHr: number): Zone {
+  const pct = avgHr / maxHr;
+  return pct < 0.6 ? 1 : pct < 0.7 ? 2 : pct < 0.8 ? 3 : pct < 0.9 ? 4 : 5;
+}
+
 export function zoneOfRpe(rpe: number): Zone {
   return rpe <= 2 ? 1 : rpe <= 4 ? 2 : rpe <= 6 ? 3 : rpe <= 8 ? 4 : 5;
 }

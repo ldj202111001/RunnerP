@@ -123,6 +123,10 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE profile ADD COLUMN intensity INTEGER CHECK (intensity BETWEEN 0 AND 100);
   `,
+  // 4: 러닝 평균 심박 (심박계 연동으로 채움, 없으면 RPE → 페이스 순으로 강도를 정함)
+  `
+  ALTER TABLE runs ADD COLUMN avg_hr INTEGER;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

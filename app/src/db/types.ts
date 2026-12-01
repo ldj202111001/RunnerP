@@ -88,14 +88,15 @@ export interface Run extends RunCreateRequest {
   min_grade_pct: number | null;
   rpe: number | null;
   completed: boolean | null;
-  load: number | null;
+  load: number | null; // sRPE = 분 × RPE (RPE를 입력했을 때만)
   memo: string | null;
+  avg_hr: number | null; // 심박계 연동으로 받은 평균 심박 (bpm)
 }
 
+// 러닝 후 입력. rpe를 null로 보내면 지움. 보내지 않은 필드는 그대로
 export interface RunFeedbackRequest {
-  rpe: number; // 1–10
-  completed: boolean;
-  memo?: string;
+  rpe?: number | null; // 1–10
+  memo?: string | null;
 }
 
 export interface PlannedSession {

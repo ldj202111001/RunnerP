@@ -7,7 +7,7 @@
 //  4) 주말에는 장거리(LSD) 1회
 //  5) 대회 직전 2주는 양을 줄이고(테이퍼), 대회 이틀 전부터는 짧은 이지런
 
-import { zoneOfPace, zoneOfRpe, zoneTable, type Level, type Zone, type ZoneInfo } from './zones';
+import { zoneOfHr, zoneOfPace, zoneOfRpe, zoneTable, type Level, type Zone, type ZoneInfo } from './zones';
 
 export type WorkoutKind = 'RECOVERY' | 'EASY' | 'LONG' | 'MARATHON' | 'TEMPO' | 'INTERVAL' | 'RACE_DAY';
 export type GoalKind = 'HEALTH' | 'IMPROVE' | 'RACE';
@@ -17,6 +17,7 @@ export interface PlannerRun {
   distanceM: number;
   durationSec: number;
   rpe: number | null;
+  avgHr?: number | null; // 심박계 연동으로 받은 평균 심박
 }
 
 export interface PlannerGoal {
@@ -86,18 +87,21 @@ const TITLES: Record<WorkoutKind, string> = {
 
 const round5 = (m: number) => Math.max(5, Math.round(m / 5) * 5);
 
-// 러닝 1건의 강도: RPE가 있으면 RPE, 없으면 평균 페이스로 추정
-function runZone(r: PlannerRun, table: ZoneInfo[]): Zone {
+// 러닝 1건의 강도: 심박(연동됐고 최대 심박을 알 때) → 입력한 RPE → 평균 페이스로 추정
+function runZone(r: PlannerRun, table: ZoneInfo[], maxHr: number | null): Zone {
+  if (r.avgHr != null && maxHr) return zoneOfHr(r.avgHr, maxHr);
   if (r.rpe != null) return zoneOfRpe(r.rpe);
   return zoneOfPace(table, r.durationSec / (r.distanceM / 1000));
 }
 
-// sRPE 부하 = 분 × RPE. RPE가 없으면 존의 가운데 RPE로 대신
-function runLoad(r: PlannerRun, table: ZoneInfo[]): number {
-  const rpe = r.rpe ?? (() => {
-    const z = table[runZone(r, table) - 1].rpe;
-    return (z[0] + z[1]) / 2;
-  })();
+// sRPE 부하 = 분 × RPE. 심박이 있으면 심박 존의, 둘 다 없으면 페이스 존의 가운데 RPE로 대신
+function runLoad(r: PlannerRun, table: ZoneInfo[], maxHr: number | null): number {
+  let rpe: number;
+  if (r.rpe != null && !(r.avgHr != null && maxHr)) rpe = r.rpe;
+  else {
+    const z = table[runZone(r, table, maxHr) - 1].rpe;
+    rpe = (z[0] + z[1]) / 2;
+  }
   return (r.durationSec / 60) * rpe;
 }
 
@@ -138,8 +142,8 @@ export function recommendNext(
   const last28 = within(28);
   const last = past.at(-1) ?? null;
   const hoursSinceLast = last ? (now.getTime() - last.startedAt.getTime()) / 3_600_000 : Infinity;
-  const lastHard = last != null && runZone(last, zones) >= 4;
-  const hardThisWeek = last7.filter((r) => runZone(r, zones) >= 4);
+  const lastHard = last != null && runZone(last, zones, maxHr) >= 4;
+  const hardThisWeek = last7.filter((r) => runZone(r, zones, maxHr) >= 4);
   const beginner = past.length < BEGINNER_RUNS;
 
   // 평소 러닝 시간 (최근 5회 중앙값), 이지런 길이의 기준
@@ -150,8 +154,8 @@ export function recommendNext(
 
   // ACWR: 최근 7일 부하 ÷ 4주 주평균. 기록이 2주 이상일 때만
   const spanDays = past.length ? (now.getTime() - past[0].startedAt.getTime()) / DAY_MS : 0;
-  const acute = last7.reduce((s, r) => s + runLoad(r, zones), 0);
-  const chronic = last28.reduce((s, r) => s + runLoad(r, zones), 0) / 4;
+  const acute = last7.reduce((s, r) => s + runLoad(r, zones, maxHr), 0);
+  const chronic = last28.reduce((s, r) => s + runLoad(r, zones, maxHr), 0) / 4;
   const acwr = spanDays >= 14 && chronic > 0 ? acute / chronic : null;
 
   // 대회까지 남은 날
@@ -235,7 +239,7 @@ export function recommendNext(
   const hardQuota = intensity >= TWO_HARD_FROM && weeklyRuns >= 4 ? 2 : 1;
   if (hardThisWeek.length < hardQuota && hoursSinceLast >= 20) {
     const longRace = (goal.distanceKm ?? 5) >= 21;
-    const lastHardKind = hardThisWeek.length ? runZone(hardThisWeek.at(-1)!, zones) : null;
+    const lastHardKind = hardThisWeek.length ? runZone(hardThisWeek.at(-1)!, zones, maxHr) : null;
     // 5K·10K: 인터벌 ↔ 템포 번갈아 / 하프·풀: 템포, 대회 8주 안이면 대회 페이스런도
     let kind: WorkoutKind;
     if (longRace) kind = daysToRace != null && daysToRace <= 56 && lastHardKind === 4 ? 'MARATHON' : 'TEMPO';

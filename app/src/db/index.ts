@@ -3,12 +3,12 @@
 
 import { openDatabaseAsync } from 'expo-sqlite';
 
-import type { GoalCreateRequest, Profile, RunCreateRequest } from './types';
+import type { GoalCreateRequest, Profile, RunCreateRequest, RunFeedbackRequest } from './types';
 
 import { recommendation } from './coach';
 import { createGoal, currentGoal, updateGoal } from './goals';
 import { getProfile, updateProfile } from './profile';
-import { createRun, deleteRun, getRun, listRuns, summarizeRuns } from './runs';
+import { createRun, deleteRun, getRun, listRuns, saveFeedback, summarizeRuns } from './runs';
 import { migrate } from './schema';
 import type { Db } from './sqlite';
 
@@ -50,6 +50,7 @@ export const runsDb = {
   list: async (params: { from?: string; to?: string; page?: number } = {}) => listRuns(await getDb(), params),
   get: async (id: number) => getRun(await getDb(), id),
   remove: async (id: number) => deleteRun(await getDb(), id),
+  feedback: async (id: number, body: RunFeedbackRequest) => saveFeedback(await getDb(), id, body),
   // from·to는 시간대가 붙은 ISO 시각 (to는 포함하지 않음)
   summary: async (params: { from: string; to?: string }) => summarizeRuns(await getDb(), params),
 };

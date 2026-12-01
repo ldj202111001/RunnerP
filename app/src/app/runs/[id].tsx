@@ -7,11 +7,12 @@ import { runsDb } from '@/db';
 import type { Run } from '@/db/types';
 import { Button } from '@/components/Button';
 import { Card, SectionTitle } from '@/components/Card';
+import { RpePicker } from '@/components/RpePicker';
 import { RunSummary } from '@/components/RunSummary';
 import { StatTile } from '@/components/StatTile';
 import { colors, spacing, type } from '@/theme';
 
-// S6 러닝 상세: 지난 러닝 하나의 경로·지표·구간, 그리고 삭제
+// S6 러닝 상세: 지난 러닝 하나의 경로·지표·구간, 체감 강도(RPE) 입력·수정, 그리고 삭제
 export default function RunDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [run, setRun] = useState<Run | null>(null);
@@ -33,6 +34,19 @@ export default function RunDetailScreen() {
     } catch {
       setDeleting(false);
       Alert.alert('삭제하지 못했습니다', '잠시 후 다시 시도해 주세요.');
+    }
+  };
+
+  // 결과 화면에서 건너뛴 RPE도 여기서 넣거나 고칠 수 있습니다.
+  const pickRpe = async (rpe: number) => {
+    if (!run) return;
+    const before = run;
+    setRun({ ...run, rpe });
+    try {
+      setRun(await runsDb.feedback(run.id, { rpe }));
+    } catch {
+      setRun(before);
+      Alert.alert('저장하지 못했습니다', '잠시 후 다시 시도해 주세요.');
     }
   };
 
@@ -59,24 +73,21 @@ export default function RunDetailScreen() {
     );
   }
 
-  const hasFeedback = run.rpe != null || run.memo;
-
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
       <RunSummary run={run} />
 
-      {hasFeedback ? (
-        <>
-          <SectionTitle title="체감" />
-          <Card>
-            <View style={styles.grid}>
-              <StatTile icon="speedometer" label="체감 강도 (RPE)" value={run.rpe != null ? `${run.rpe}/10` : '-'} />
-              <StatTile icon="barbell" label="훈련 부하" value={run.load != null ? String(run.load) : '-'} />
-            </View>
-            {run.memo ? <Text style={styles.memo}>{run.memo}</Text> : null}
-          </Card>
-        </>
-      ) : null}
+      <SectionTitle title="체감 강도 (RPE)" />
+      <Card>
+        <RpePicker value={run.rpe} onChange={(v) => void pickRpe(v)} />
+        {run.load != null || run.avg_hr != null ? (
+          <View style={styles.grid}>
+            <StatTile icon="barbell" label="훈련 부하 (분 × RPE)" value={run.load != null ? String(run.load) : '-'} />
+            {run.avg_hr != null ? <StatTile icon="heart" label="평균 심박" value={`${run.avg_hr} bpm`} /> : null}
+          </View>
+        ) : null}
+        {run.memo ? <Text style={styles.memo}>{run.memo}</Text> : null}
+      </Card>
 
       <Button
         variant="danger"
@@ -102,7 +113,7 @@ const styles = StyleSheet.create({
   },
   errorText: { ...type.body, color: colors.textSecondary },
   container: { padding: spacing.xl, paddingBottom: spacing.xxxl },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.md },
   memo: { ...type.body, color: colors.textSecondary, marginTop: spacing.md },
   delete: { marginTop: spacing.xxl },
 });

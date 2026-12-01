@@ -18,8 +18,14 @@ export async function recommendation(
   if (!goal) return null;
   const profile = await getProfile(db);
   const from = new Date(now.getTime() - HISTORY_DAYS * 86_400_000).toISOString();
-  const rows = await db.getAllAsync<{ started_at: string; distance_m: number; duration_sec: number; rpe: number | null }>(
-    'SELECT started_at, distance_m, duration_sec, rpe FROM runs WHERE started_at >= ? AND distance_m > 0 ORDER BY started_at',
+  const rows = await db.getAllAsync<{
+    started_at: string;
+    distance_m: number;
+    duration_sec: number;
+    rpe: number | null;
+    avg_hr: number | null;
+  }>(
+    'SELECT started_at, distance_m, duration_sec, rpe, avg_hr FROM runs WHERE started_at >= ? AND distance_m > 0 ORDER BY started_at',
     [from],
   );
   const runs: PlannerRun[] = rows.map((r) => ({
@@ -27,6 +33,7 @@ export async function recommendation(
     distanceM: r.distance_m,
     durationSec: r.duration_sec,
     rpe: r.rpe,
+    avgHr: r.avg_hr,
   }));
   const level = estimateLevel(runs, profile?.recent_5k_sec ?? null, now);
   const maxHr = profile?.has_hr_monitor ? estimateMaxHr(profile.max_hr ?? null, profile.birth_year ?? null, now) : null;

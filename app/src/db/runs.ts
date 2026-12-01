@@ -1,11 +1,11 @@
 // 러닝 기록. 예전 POST·GET·DELETE /runs, GET /runs/summary
 // 저장할 때 고도 프로필로 코스 지형(engine/terrain)과 케이던스를 계산해 함께 넣습니다.
 
-import type { Page, Run, RunCreateRequest, RunTotals, Split } from './types';
+import type { Page, Run, RunCreateRequest, RunFeedbackRequest, RunTotals, Split } from './types';
 
 import type { RunRecord } from '../engine/features';
 import { analyzeProfile } from '../engine/terrain';
-import { fromJson, NotFoundError, toJson, type Db } from './sqlite';
+import { fromJson, NotFoundError, toJson, ValidationError, type Db } from './sqlite';
 
 export const PAGE_SIZE = 20;
 
@@ -105,6 +105,22 @@ export async function listRuns(
     [...args, PAGE_SIZE, (page - 1) * PAGE_SIZE],
   );
   return { items: await withSplits(db, rows), page, total };
+}
+
+const MAX_MEMO = 500;
+
+// 러닝 후 체감 강도(RPE)와 메모. RPE가 있으면 훈련 부하 sRPE = 분 × RPE도 함께 저장
+export async function saveFeedback(db: Db, id: number, body: RunFeedbackRequest): Promise<Run> {
+  const run = await getRun(db, id);
+  const rpe = body.rpe === undefined ? run.rpe : body.rpe;
+  const memo = body.memo === undefined ? run.memo : body.memo?.trim() || null;
+  if (rpe != null && (!Number.isInteger(rpe) || rpe < 1 || rpe > 10)) {
+    throw new ValidationError('체감 강도는 1–10 사이여야 합니다.');
+  }
+  if (memo != null && memo.length > MAX_MEMO) throw new ValidationError(`메모는 ${MAX_MEMO}자까지 쓸 수 있습니다.`);
+  const load = rpe != null ? Math.round((run.duration_sec / 60) * rpe) : null;
+  await db.runAsync('UPDATE runs SET rpe = ?, load = ?, memo = ? WHERE id = ?', [rpe, load, memo, id]);
+  return getRun(db, id);
 }
 
 export async function deleteRun(db: Db, id: number): Promise<void> {
