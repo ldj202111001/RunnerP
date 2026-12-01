@@ -20,10 +20,11 @@ start_phone.bat  app에서 npx expo start (개발 빌드 앱이 PC에서 JS를 �
 ## 설계 원칙 (어기지 말 것)
 
 1. 심박은 선택이다 (2026-12-01 변경). 심박계 없는 사용자도 페이스 존(VDOT)과 RPE만으로 모든 추천이 돼야 하고, 심박계가 있으면 심박 범위를 더해 보여 준다(쉬운 날 Z1–Z3는 심박, Z4–Z5는 페이스). 훈련 부하는 sRPE = 운동 시간(분) × RPE(1–10), RPE가 없으면 페이스로 추정한 존의 RPE.
-2. ML은 성과 예측(`predictor`)에만, 계획 배분은 규칙(`planner`: ACWR·80/20)으로. 두 모듈을 섞지 않는다.
+2. ML은 성과 예측(`predictor`)에만, 훈련 추천은 규칙(`planner`: ACWR·80/20)으로. 두 모듈을 섞지 않는다.
 3. 폰 하나로 동작한다. 서버·로그인·인터넷 없이 앱 안에서 저장·예측·계획까지 한다. 모델은 정적 파일로 앱에 포함하고 폰에서 재학습하지 않는다.
 4. 원본 GPS 시계열은 저장하지 않는다. 러닝 1건당 요약값 + 폴리라인 + 1km 구간 + 100m 간격 고도 프로필만. 경사 등 지형 값은 프로필로 계산(`terrain`).
 5. ML 피처는 앱 DB의 `runs` 테이블만으로 계산 가능해야 한다.
+6. 주간 계획은 만들지 않는다 (2026-12-01 철회). 언제 뛸지는 사용자 마음이고, 앱은 다음 러닝 1건만 추천한다. 쉬는 게 좋은 시점 같은 권고는 해도 강제·일정표는 없다.
 
 ## 실행
 
@@ -55,14 +56,14 @@ ML (`ml/`):
 - 예측 `app/src/engine/`: `model.ts`(XGBoost 나무를 직접 따라가 예측, float32 비교), `features.ts`, `predictor.ts`(모델 + Riegel 대체), `terrain.ts`. 파이썬과 일치 확인(모델 600건 최대 차이 0.0008초/km, 피처 80건 동일, 지형은 .5 반올림 방향만 다름)
 - 저장 `app/src/db/`: `schema.ts`(테이블 7개, users 없음, 프로필 한 줄, `PRAGMA user_version` 마이그레이션), `profile.ts`·`goals.ts`(목표 생성 시 예측 → baseline·predictions)·`runs.ts`(저장 시 지형·케이던스 계산), 화면용 입구 `index.ts`(`profileDb`·`goalsDb`·`runsDb`), 타입 `types.ts`
 - 화면은 모두 `@/db`를 쓴다. 로그인·토큰·axios·expo-secure-store 제거, 세션(`src/session.tsx`)은 진행 중 목표 유무로 첫 화면만 정함
-- 미구현: 목표 진행률, 주간 계획, 주간 통계 (결과 입력(RPE)과 다음 러닝 추천은 아래 "다음 러닝 추천"에서 구현)
+- 미구현: 목표 진행률, 주간 통계 (결과 입력(RPE)과 다음 러닝 추천은 아래 "다음 러닝 추천"에서 구현)
 
 앱 (`app/src/app/`):
 - 구현: 목표 설정 온보딩(`goal-setup.tsx`: 목적 3종 → 기록·대회만 종목·대회 날짜 → 지금 실력(5K·심박계, 선택) → 요약), 러닝 측정(`(drawer)/index.tsx` + `src/sensors/`의 GPS 필터·걸음수·고도·요약, `src/storage/runBuffer.ts`), 결과 화면(`run-result.tsx`), 기록 목록(`(drawer)/history.tsx`: 이번 달 합계·20개씩 이어 불러오기·당겨서 새로고침), 러닝 상세(`runs/[id].tsx`: 삭제 포함). 결과·상세는 `components/RunSummary.tsx`(요약·경로 지도·지표·코스 지형·1km 구간)를 함께 쓴다
 - UI: 흰색 기반 디자인 토큰(`src/theme.ts`)과 공통 컴포넌트(`src/components/`의 Button·Card·StatTile·TextField·RoundButton), 현재 목표를 보여 주는 옆 메뉴(`(drawer)/_layout.tsx`)
 - 지도: 네이버 지도(`RunMapNaver.tsx`, 개발 빌드)와 Expo Go용 Leaflet 대체(`RunMapLeaflet.tsx`). 측정 중 지도를 흐리게, 브랜드색 현재 위치 점, 출발·1km 마커. 지난 러닝 경로는 정지 지도 `RouteMap`(Naver/Leaflet, 경로 전체에 맞춤)
 - 측정 화면 지표는 옆으로 넘기는 2페이지: 1) 거리·시간·평균/현재 페이스 2) 케이던스(최근 30초)·걸음수·현재 경사(최근 약 100m)·현재 고도·누적 상승. 측정 중에는 옆 메뉴 스와이프를 끈다
-- 플레이스홀더: 계획(`plan.tsx`), 기록 탭의 주간 그래프·예상 기록 추이, 결과 화면의 완주 여부(추천과 실제 러닝 연결)
+- 플레이스홀더: 기록 탭의 주간 그래프·예상 기록 추이, 결과 화면의 완주 여부(추천과 실제 러닝 연결)
 
 다음 러닝 추천 (2026-12-01, FitRec 모델과 무관한 규칙):
 - `src/engine/zones.ts`: 사용자 수준 = 최근 6주 최고 기록의 VDOT(없으면 온보딩 5K, 그것도 없으면 35분 가정) → Z1–Z5 페이스 범위, 심박계가 있으면 최대 심박(입력 또는 208 − 0.7×나이)의 %로 심박 범위
@@ -75,7 +76,7 @@ ML (`ml/`):
 - RPE 입력: 결과 화면(`run-result.tsx`)에서 1–10을 누르면 바로 저장(`runsDb.feedback`, 부하 = 분 × RPE)하고 다음 러닝 추천을 다시 보여 줌, 메모는 완료 때 저장, 건너뛰기 가능. 러닝 상세에서도 고칠 수 있음(`components/RpePicker.tsx`)
 - 러닝 강도 판단 순서(planner `runZone`): 평균 심박(`runs.avg_hr`, 마이그레이션 4, 최대 심박을 알 때) → 입력한 RPE → 평균 페이스. 심박이 있는 러닝은 결과 화면에서 RPE가 선택
 
-다음 순서: 심박 연동(안드로이드 Health Connect로 러닝 시간대 심박을 읽어 `runs.avg_hr` 채우기, 동기화가 늦으면 RPE를 먼저 받고 나중에 심박으로 대체, 개발 빌드·APK 재빌드 필요) → 주간 계획 화면(`plan.tsx`) → 남은 화면.
+다음 순서: 심박 연동(안드로이드 Health Connect로 러닝 시간대 심박을 읽어 `runs.avg_hr` 채우기, 동기화가 늦으면 RPE를 먼저 받고 나중에 심박으로 대체, 개발 빌드·APK 재빌드 필요) → 남은 화면.
 
 ## 작업 규칙
 

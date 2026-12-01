@@ -45,13 +45,6 @@ export default function DrawerLayout() {
         }}
       />
       <Drawer.Screen
-        name="plan"
-        options={{
-          title: '주간 계획',
-          drawerIcon: ({ color, size }) => <Ionicons name="calendar" size={size} color={color as string} />,
-        }}
-      />
-      <Drawer.Screen
         name="history"
         options={{
           title: '기록',
