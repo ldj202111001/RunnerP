@@ -56,5 +56,5 @@ export const runsDb = {
 
 export const coachDb = {
   // 다음 러닝 추천 (진행 중 목표가 없으면 null)
-  next: async () => recommendation(await getDb()),
+  next: async (intensity?: number) => recommendation(await getDb(), new Date(), intensity),
 };

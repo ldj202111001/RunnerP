@@ -16,6 +16,7 @@ interface ProfileRow {
   recent_5k_sec: number | null;
   has_hr_monitor: number;
   max_hr: number | null;
+  intensity: number | null;
 }
 
 function toProfile(row: ProfileRow): Profile {
@@ -24,7 +25,7 @@ function toProfile(row: ProfileRow): Profile {
 
 export async function getProfile(db: Db): Promise<Profile | null> {
   const row = await db.getFirstAsync<ProfileRow>(
-    `SELECT weekly_days, availability, gender, birth_year, height_cm, weight_kg, recent_5k_sec, has_hr_monitor, max_hr
+    `SELECT weekly_days, availability, gender, birth_year, height_cm, weight_kg, recent_5k_sec, has_hr_monitor, max_hr, intensity
      FROM profile WHERE id = 1`,
     [],
   );
@@ -55,6 +56,9 @@ function validate(p: Profile): void {
   if (p.max_hr != null && (!Number.isInteger(p.max_hr) || p.max_hr < 120 || p.max_hr > 230)) {
     throw new ValidationError('최대 심박은 120–230 사이여야 합니다.');
   }
+  if (p.intensity != null && (!Number.isInteger(p.intensity) || p.intensity < 0 || p.intensity > 100)) {
+    throw new ValidationError('러너 성향은 0–100 사이여야 합니다.');
+  }
   if (p.height_cm != null && (p.height_cm <= 0 || p.height_cm >= 300)) {
     throw new ValidationError('키를 확인해 주세요.');
   }
@@ -71,13 +75,13 @@ export async function updateProfile(db: Db, body: Profile): Promise<Profile> {
   validate(next);
   await db.runAsync(
     `INSERT INTO profile (id, weekly_days, availability, gender, birth_year, height_cm, weight_kg,
-       recent_5k_sec, has_hr_monitor, max_hr, updated_at)
-     VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+       recent_5k_sec, has_hr_monitor, max_hr, intensity, updated_at)
+     VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
      ON CONFLICT (id) DO UPDATE SET
        weekly_days = excluded.weekly_days, availability = excluded.availability, gender = excluded.gender,
        birth_year = excluded.birth_year, height_cm = excluded.height_cm, weight_kg = excluded.weight_kg,
        recent_5k_sec = excluded.recent_5k_sec, has_hr_monitor = excluded.has_hr_monitor, max_hr = excluded.max_hr,
-       updated_at = excluded.updated_at`,
+       intensity = excluded.intensity, updated_at = excluded.updated_at`,
     [
       next.weekly_days,
       toJson(next.availability),
@@ -88,6 +92,7 @@ export async function updateProfile(db: Db, body: Profile): Promise<Profile> {
       next.recent_5k_sec ?? null,
       next.has_hr_monitor ? 1 : 0,
       next.max_hr ?? null,
+      next.intensity ?? null,
     ],
   );
   return (await getProfile(db)) as Profile;

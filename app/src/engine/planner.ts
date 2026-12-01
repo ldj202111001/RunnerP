@@ -3,7 +3,7 @@
 // 규칙 (설계서 원칙: 80/20, ACWR)
 //  1) 강한 러닝(Z4–Z5) 다음 48시간은 회복·이지
 //  2) 최근 7일 부하가 4주 평균의 1.5배를 넘으면(ACWR) 회복
-//  3) 강한 러닝은 주 1–2회(80/20). 건강 목표·처음 2주는 강한 러닝 없음
+//  3) 강한 러닝은 주 1–2회(80/20). 러너 성향이 '일반인' 쪽이거나 처음 2주면 강한 러닝 없음
 //  4) 주말에는 장거리(LSD) 1회
 //  5) 대회 직전 2주는 양을 줄이고(테이퍼), 대회 이틀 전부터는 짧은 이지런
 
@@ -23,6 +23,26 @@ export interface PlannerGoal {
   type: GoalKind;
   distanceKm: number | null;
   targetDate: string | null; // YYYY-MM-DD
+  intensity?: number | null; // 러너 성향 0 일반인 – 50 기록 깨기 – 100 운동선수. 비우면 목표 종류로 (defaultIntensity)
+}
+
+// 러너 성향 (사용자 설정 슬라이더). 0·50·100은 온보딩의 세 가지 목적
+export function defaultIntensity(type: GoalKind): number {
+  return type === 'HEALTH' ? 0 : type === 'IMPROVE' ? 50 : 100;
+}
+
+export const EASY_ONLY_BELOW = 25; // 이보다 낮으면 강한 러닝 없이 이지만
+export const TWO_HARD_FROM = 75; // 이 이상이면 주 4회 이상 달릴 때 강한 러닝 주 2회
+
+export function runnerStyle(intensity: number): { label: string; desc: string } {
+  if (intensity < EASY_ONLY_BELOW) return { label: '일반인', desc: '편한 강도로 꾸준히. 강한 훈련 없이 건강을 챙겨요.' };
+  if (intensity < TWO_HARD_FROM) return { label: '기록 깨기', desc: '주 1회 템포·인터벌로 기록을 줄여요.' };
+  return { label: '운동선수', desc: '강한 훈련 주 최대 2회, 더 긴 장거리와 많은 반복.' };
+}
+
+// 0·50·100의 값 사이를 직선으로 이음
+function byIntensity(t: number, at0: number, at50: number, at100: number): number {
+  return t <= 50 ? at0 + ((at50 - at0) * t) / 50 : at50 + ((at100 - at50) * (t - 50)) / 50;
 }
 
 export interface WorkoutStep {
@@ -108,6 +128,7 @@ export function recommendNext(
   now: Date = new Date(),
 ): Recommendation {
   const zones = zoneTable(level.vdot, maxHr);
+  const intensity = Math.min(Math.max(goal.intensity ?? defaultIntensity(goal.type), 0), 100);
   const past = runs
     .filter((r) => r.startedAt.getTime() <= now.getTime() && r.distanceM > 0 && r.durationSec > 0)
     .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
@@ -123,11 +144,9 @@ export function recommendNext(
 
   // 평소 러닝 시간 (최근 5회 중앙값), 이지런 길이의 기준
   const recentMin = past.slice(-5).map((r) => r.durationSec / 60);
-  const usualMin = recentMin.length
-    ? Math.min(Math.max(median(recentMin), 20), 60)
-    : beginner
-      ? BEGINNER_EASY_MIN
-      : DEFAULT_EASY_MIN;
+  const usualMin =
+    (recentMin.length ? Math.min(Math.max(median(recentMin), 20), 60) : beginner ? BEGINNER_EASY_MIN : DEFAULT_EASY_MIN) *
+    byIntensity(intensity, 1, 1, 1.2); // 운동선수 쪽일수록 이지런도 길게
 
   // ACWR: 최근 7일 부하 ÷ 4주 주평균. 기록이 2주 이상일 때만
   const spanDays = past.length ? (now.getTime() - past[0].startedAt.getTime()) / DAY_MS : 0;
@@ -188,10 +207,10 @@ export function recommendNext(
     return single('RECOVERY', 1, Math.min(usualMin, 30), `이번 주 훈련량이 평소의 ${acwr.toFixed(1)}배예요. 부상 예방을 위해 가볍게 달려요.`);
   }
 
-  // 3) 건강 목표 / 처음 2주: 이지 위주 (주말에는 조금 길게)
+  // 3) 일반인 성향 / 처음 2주: 이지 위주 (주말에는 조금 길게)
   const weekend = now.getDay() === 0 || now.getDay() === 6;
   const hadLong = last7.some((r) => r.durationSec / 60 >= usualMin * 1.3);
-  if (goal.type === 'HEALTH' || beginner) {
+  if (intensity < EASY_ONLY_BELOW || beginner) {
     if (weekend && !hadLong && !beginner) {
       return single('LONG', 2, Math.min(usualMin * 1.4, 70), '주말엔 평소보다 조금 길게, 대화할 수 있는 편한 속도로 달려요.');
     }
@@ -207,13 +226,13 @@ export function recommendNext(
 
   // 4) 주말 장거리 (테이퍼 기간 제외)
   if (weekend && !hadLong && taper === 1) {
-    const longMin = Math.min(Math.max(usualMin * 1.5, 45), longCapMin(goal));
+    const longMin = Math.min(Math.max(usualMin * byIntensity(intensity, 1.4, 1.5, 1.7), 45), longCapMin(goal));
     return single('LONG', 2, longMin, '주 1회 장거리로 지구력을 쌓아요. 끝까지 편한 속도를 유지하세요.');
   }
 
   // 5) 강한 러닝 (80/20: 주 1–2회, 직전 러닝이 이지였고 하루 이상 지났을 때)
   const weeklyRuns = Math.max(last28.length / 4, 2);
-  const hardQuota = weeklyRuns >= 4 ? 2 : 1;
+  const hardQuota = intensity >= TWO_HARD_FROM && weeklyRuns >= 4 ? 2 : 1;
   if (hardThisWeek.length < hardQuota && hoursSinceLast >= 20) {
     const longRace = (goal.distanceKm ?? 5) >= 21;
     const lastHardKind = hardThisWeek.length ? runZone(hardThisWeek.at(-1)!, zones) : null;
@@ -225,14 +244,15 @@ export function recommendNext(
     const warm: WorkoutStep = { label: '워밍업', zone: 2, minutes: 10 };
     const cool: WorkoutStep = { label: '쿨다운', zone: 1, minutes: 10 };
     if (kind === 'INTERVAL') {
-      const reps = Math.round((level.vdot >= 45 ? 6 : level.vdot >= 35 ? 5 : 4) * (taper < 1 ? 0.6 : 1));
+      const baseReps = (level.vdot >= 45 ? 6 : level.vdot >= 35 ? 5 : 4) + (intensity >= TWO_HARD_FROM ? 1 : 0);
+      const reps = Math.round(baseReps * (taper < 1 ? 0.6 : 1));
       return make('INTERVAL', 5, [warm, { label: '빠르게', zone: 5, minutes: 3, repeat: reps, rest: { zone: 1, minutes: 2 } }, cool], '심폐 능력(VO2max)을 키우는 날이에요. 3분은 힘차게, 2분은 천천히 걸어도 괜찮아요.');
     }
     if (kind === 'MARATHON') {
       const main = round5(Math.min(usualMin * 1.2, 60) * taper);
       return make('MARATHON', 3, [warm, { label: '대회 페이스', zone: 3, minutes: main }, cool], '대회 페이스를 몸에 익히는 날이에요. 일정한 속도를 유지해 보세요.');
     }
-    const main = round5((level.vdot >= 40 ? 25 : 20) * taper);
+    const main = round5((level.vdot >= 40 ? 25 : 20) * byIntensity(intensity, 1, 1, 1.2) * taper);
     return make('TEMPO', 4, [warm, { label: '템포', zone: 4, minutes: main }, cool], '젖산 역치를 올리는 날이에요. "힘들지만 버틸 만한" 속도로 꾸준히.');
   }
 

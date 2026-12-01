@@ -119,6 +119,10 @@ const MIGRATIONS: string[] = [
   ALTER TABLE profile ADD COLUMN has_hr_monitor INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE profile ADD COLUMN max_hr INTEGER;
   `,
+  // 3: 러너 성향 0 일반인 – 50 기록 깨기 – 100 운동선수 (사용자 설정 슬라이더, 비우면 목표 종류로)
+  `
+  ALTER TABLE profile ADD COLUMN intensity INTEGER CHECK (intensity BETWEEN 0 AND 100);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -18,6 +18,7 @@ export interface Profile {
   recent_5k_sec?: number | null; // 온보딩에서 입력한 최근 5K 기록 (사용자 수준 계산용)
   has_hr_monitor?: boolean; // 워치·가슴 스트랩 등 심박계가 있는지
   max_hr?: number | null; // 최대 심박 (모르면 출생 연도로 추정)
+  intensity?: number | null; // 러너 성향 0 일반인 – 50 기록 깨기 – 100 운동선수 (비우면 목표 종류로)
 }
 
 // 목표

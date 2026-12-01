@@ -9,7 +9,7 @@ import type { Goal } from '@/db/types';
 import { colors, radius, spacing, type } from '@/theme';
 import { formatDate, formatDuration } from '@/utils/format';
 
-// 왼쪽 위 ☰ 버튼으로 여는 옆 메뉴: 러닝(지도·측정) / 추천 / 계획 / 기록
+// 왼쪽 위 ☰ 버튼으로 여는 옆 메뉴: 러닝(지도·측정) / 추천 / 계획 / 기록 / 사용자 설정
 // 앱을 켜면 index(지도)에서 시작합니다. 지도 화면은 헤더 없이 떠 있는 메뉴 버튼을 씁니다.
 export default function DrawerLayout() {
   return (
@@ -56,6 +56,14 @@ export default function DrawerLayout() {
         options={{
           title: '기록',
           drawerIcon: ({ color, size }) => <Ionicons name="stats-chart" size={size} color={color as string} />,
+        }}
+      />
+      <Drawer.Screen
+        name="settings"
+        options={{
+          title: '사용자 설정',
+          swipeEnabled: false, // 슬라이더를 끌다가 옆 메뉴가 열리지 않도록 (헤더 ☰로 열기)
+          drawerIcon: ({ color, size }) => <Ionicons name="settings" size={size} color={color as string} />,
         }}
       />
     </Drawer>

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { goalsDb, profileDb, ValidationError } from '@/db';
 import type { Goal, GoalCreateRequest, GoalType } from '@/db/types';
+import { defaultIntensity } from '@/engine/planner';
 import { useSession } from '@/session';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -109,6 +110,7 @@ export default function GoalSetupScreen() {
         weekly_days: existing?.weekly_days ?? DEFAULT_WEEKLY_DAYS,
         recent_5k_sec: recent5kSec ?? null,
         has_hr_monitor: hasHr,
+        intensity: defaultIntensity(goalType), // 사용자 설정 슬라이더의 0·50·100
         ...(hasHr ? { birth_year: birthYearNum ?? null, max_hr: maxHrNum ?? null } : {}),
       });
       setCreated(await goalsDb.create(body));

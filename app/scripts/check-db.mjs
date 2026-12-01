@@ -115,6 +115,7 @@ await check('프로필: 없음 → 만들기 → 보낸 필드만 바꾸기', as
     recent_5k_sec: null,
     has_hr_monitor: false,
     max_hr: null,
+    intensity: null,
   });
   assert.equal(count('profile'), 1);
 });
@@ -306,6 +307,31 @@ await check('추천: 심박계가 있으면 Z1–Z3는 심박으로 안내', asy
   assert.equal(noHr.zoneInfo.hr, null);
   assert.equal(noHr.useHr, false);
   await assert.rejects(updateProfile(db, { max_hr: 300 }), ValidationError);
+});
+
+await check('러너 성향 0–100: 0은 이지만, 50은 주 1회, 100은 더 많이·길게 (저장값이 목표 종류보다 우선)', async () => {
+  const lv = zones.estimateLevel([], 25 * 60, new Date());
+  const wed = new Date(2026, 11, 2, 7);
+  const easy = (daysAgo) => ({ startedAt: new Date(wed.getTime() - daysAgo * 86400000), distanceM: 5500, durationSec: 35 * 60, rpe: 3 });
+  const four = [26, 24, 22, 20, 19, 17, 15, 13, 12, 10, 8, 6, 5, 3].map(easy); // 주 3.5회
+  const goal = (intensity) => ({ type: 'IMPROVE', distanceKm: 10, targetDate: null, intensity });
+  assert.equal(recommendNext(goal(0), lv, four, null, wed).kind, 'EASY');
+  assert.equal(recommendNext(goal(20), lv, four, null, wed).kind, 'EASY');
+  const mid = recommendNext(goal(50), lv, four, null, wed);
+  const top = recommendNext(goal(100), lv, four, null, wed);
+  assert.equal(mid.kind, 'INTERVAL');
+  assert.equal(top.steps[1].repeat, mid.steps[1].repeat + 1);
+  assert.equal(recommendNext(goal(null), lv, four, null, wed).kind, 'INTERVAL'); // 비우면 IMPROVE → 50
+  assert.equal(recommendNext({ type: 'HEALTH', distanceKm: null, targetDate: null, intensity: 60 }, lv, four, null, wed).kind, 'INTERVAL');
+  const easyAt = (t) => recommendNext({ type: 'HEALTH', distanceKm: null, targetDate: null, intensity: t }, lv, four.slice(0, -1).concat([{ ...easy(1), rpe: 8 }]), null, wed);
+  assert.equal(easyAt(100).kind, 'RECOVERY');
+
+  const now = new Date('2026-12-02T07:00:00+09:00');
+  await updateProfile(db, { intensity: 0 });
+  assert.equal((await recommendation(db, now)).kind, 'EASY');
+  assert.equal((await getProfile(db)).intensity, 0);
+  await assert.rejects(updateProfile(db, { intensity: 101 }), ValidationError);
+  await assert.rejects(updateProfile(db, { intensity: 12.5 }), ValidationError);
 });
 
 console.log(`\n${passed}개 통과${process.exitCode ? ', 실패 있음' : ''}`);

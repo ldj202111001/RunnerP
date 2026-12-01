@@ -8,7 +8,12 @@ import type { Db } from './sqlite';
 
 const HISTORY_DAYS = 42; // 수준(6주)·ACWR(4주) 계산에 필요한 만큼만 읽음
 
-export async function recommendation(db: Db, now: Date = new Date()): Promise<Recommendation | null> {
+// intensity를 주면 저장된 러너 성향 대신 그 값으로 계산 (설정 화면에서 슬라이더를 움직이는 동안 미리 보기)
+export async function recommendation(
+  db: Db,
+  now: Date = new Date(),
+  intensity?: number,
+): Promise<Recommendation | null> {
   const goal = await currentGoal(db);
   if (!goal) return null;
   const profile = await getProfile(db);
@@ -26,7 +31,12 @@ export async function recommendation(db: Db, now: Date = new Date()): Promise<Re
   const level = estimateLevel(runs, profile?.recent_5k_sec ?? null, now);
   const maxHr = profile?.has_hr_monitor ? estimateMaxHr(profile.max_hr ?? null, profile.birth_year ?? null, now) : null;
   return recommendNext(
-    { type: goal.type, distanceKm: goal.distance_km, targetDate: goal.target_date },
+    {
+      type: goal.type,
+      distanceKm: goal.distance_km,
+      targetDate: goal.target_date,
+      intensity: intensity ?? profile?.intensity ?? null,
+    },
     level,
     runs,
     maxHr,

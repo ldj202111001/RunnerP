@@ -70,6 +70,8 @@ ML (`ml/`):
 - `src/db/coach.ts` → `coachDb.next()`. 프로필에 `recent_5k_sec`·`has_hr_monitor`·`max_hr` 추가(마이그레이션 2)
 - 화면: 메인 "달릴 준비 되셨나요?" 아래 한 줄 추천 카드(`components/Workout.tsx`의 NextRunCard) → 탭하면 `today.tsx`(훈련 순서·강도 가이드·내 수준). 측정 중에는 목표 범위 막대(TargetBar). 온보딩의 "주 몇 회" 화면은 없애고 "지금 실력"(5K·심박계·출생 연도·최대 심박) 화면으로 바꿈
 
+- 사용자 설정(`(drawer)/settings.tsx`): 러너 성향 슬라이더 0–100 (0 일반인 / 50 기록 깨기 / 100 운동선수 = 온보딩 목적 HEALTH·IMPROVE·RACE). 프로필 `intensity`(마이그레이션 3), 비우면 목표 종류로. planner에서 25 미만이면 이지만, 75 이상이면 강한 러닝 주 2회(주 4회 이상 달릴 때)·인터벌 +1회, 50→100으로 이지·장거리·템포 시간이 늘어남. 종목·대회 날짜(테이퍼)는 목표를 따름. 슬라이더는 네이티브 패키지 없이 `components/StyleSlider.tsx`
+
 다음 순서: 결과 입력(RPE) → 주간 계획 화면(`plan.tsx`)에 추천 규칙으로 한 주 미리 보기 → 남은 화면.
 
 ## 작업 규칙
