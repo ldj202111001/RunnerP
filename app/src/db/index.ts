@@ -5,6 +5,7 @@ import { openDatabaseAsync } from 'expo-sqlite';
 
 import type { GoalCreateRequest, Profile, RunCreateRequest } from './types';
 
+import { recommendation } from './coach';
 import { createGoal, currentGoal, updateGoal } from './goals';
 import { getProfile, updateProfile } from './profile';
 import { createRun, deleteRun, getRun, listRuns, summarizeRuns } from './runs';
@@ -51,4 +52,9 @@ export const runsDb = {
   remove: async (id: number) => deleteRun(await getDb(), id),
   // from·to는 시간대가 붙은 ISO 시각 (to는 포함하지 않음)
   summary: async (params: { from: string; to?: string }) => summarizeRuns(await getDb(), params),
+};
+
+export const coachDb = {
+  // 다음 러닝 추천 (진행 중 목표가 없으면 null)
+  next: async () => recommendation(await getDb()),
 };

@@ -113,6 +113,12 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX predictions_goal ON predictions (goal_id, created_at);
   `,
+  // 2: 사용자 수준(최근 5K)과 심박계 (심박계가 있는 사용자만 심박 존을 보여 줌)
+  `
+  ALTER TABLE profile ADD COLUMN recent_5k_sec INTEGER;
+  ALTER TABLE profile ADD COLUMN has_hr_monitor INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE profile ADD COLUMN max_hr INTEGER;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

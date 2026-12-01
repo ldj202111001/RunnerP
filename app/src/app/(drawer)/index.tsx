@@ -9,6 +9,7 @@ import type { RunCreateRequest } from '@/db/types';
 import { Button } from '@/components/Button';
 import { RoundButton } from '@/components/RoundButton';
 import { RunMap } from '@/components/RunMap';
+import { NextRunCard, TargetBar, useRecommendation } from '@/components/Workout';
 import { useRunTracker, type TrackerView } from '@/sensors/useRunTracker';
 import { runBuffer } from '@/storage/runBuffer';
 import { colors, radius, shadow, spacing, type } from '@/theme';
@@ -34,6 +35,7 @@ export default function RunTrackingScreen() {
   const [panelOpen, setPanelOpen] = useState(true);
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
+  const rec = useRecommendation();
 
   // 손잡이(─)를 탭하면 토글, 위로 끌면 열고 아래로 끌면 닫습니다.
   const handlePan = useMemo(
@@ -138,7 +140,11 @@ export default function RunTrackingScreen() {
         {!showMetrics ? (
           <View style={styles.idleHeader}>
             <Text style={styles.idleTitle}>달릴 준비 되셨나요?</Text>
-            <Text style={styles.idleSub}>시작을 누르면 거리·페이스를 기록합니다.</Text>
+            {rec ? (
+              <NextRunCard rec={rec} onPress={() => router.navigate('/today')} />
+            ) : (
+              <Text style={styles.idleSub}>시작을 누르면 거리·페이스를 기록합니다.</Text>
+            )}
           </View>
         ) : (
           <View
@@ -159,6 +165,7 @@ export default function RunTrackingScreen() {
                 <Text style={styles.pausedText}>일시정지됨</Text>
               </View>
             ) : null}
+            {rec ? <TargetBar rec={rec} currentPace={view.currentPace} /> : null}
             <MetricPager view={view} />
           </>
         ) : (
@@ -330,9 +337,9 @@ const styles = StyleSheet.create({
     ...shadow.float,
   },
   panelIdle: { paddingTop: spacing.xxl },
-  idleHeader: { alignItems: 'center', marginBottom: spacing.xl },
-  idleTitle: { ...type.h2, color: colors.text },
-  idleSub: { ...type.body, color: colors.textSecondary, marginTop: spacing.xs },
+  idleHeader: { alignItems: 'stretch', gap: spacing.lg, marginBottom: spacing.xl },
+  idleTitle: { ...type.h2, color: colors.text, textAlign: 'center' },
+  idleSub: { ...type.body, color: colors.textSecondary, textAlign: 'center', marginTop: -spacing.md },
   handleArea: { alignItems: 'center', paddingTop: spacing.md, paddingBottom: spacing.lg },
   handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border },
   compact: {

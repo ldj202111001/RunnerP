@@ -12,7 +12,7 @@ import { TextField } from '@/components/TextField';
 import { colors, radius, spacing, type } from '@/theme';
 import { formatDate, formatDuration, parseDuration, toISODate } from '@/utils/format';
 
-type Step = 'type' | 'detail' | 'schedule' | 'done';
+type Step = 'type' | 'detail' | 'level' | 'done';
 
 const TYPES: { value: GoalType; icon: ComponentProps<typeof Ionicons>['name']; title: string; desc: string }[] = [
   {
@@ -42,14 +42,16 @@ const DISTANCES = [
   { km: 42.195, label: '풀' },
 ];
 
-const WEEKLY_DAYS = [2, 3, 4, 5, 6];
+// 주 몇 회는 묻지 않습니다. 추천(engine/planner)이 실제 기록에서 빈도를 읽고, 프로필에는 기본값만 넣음
+const DEFAULT_WEEKLY_DAYS = 3;
+const THIS_YEAR = new Date().getFullYear();
 const MIN_RACE_DAYS = 14; // 목표 저장 규칙(db/goals.ts): 대회는 오늘부터 2주 이후
 
 // 시각을 버리고 날짜만 더함 (자정 기준)
 const addDays = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
 const weeksUntil = (d: Date) => Math.floor(Math.round((d.getTime() - addDays(new Date(), 0).getTime()) / 86_400_000) / 7);
 
-// S1 목표 설정: 목적 → (기록·대회만) 종목·날짜 → 주 몇 회 → 완료. 나머지는 기본값 (설계서 2절)
+// S1 목표 설정: 목적 → (기록·대회만) 종목·날짜 → 지금 실력·심박계 → 완료. 나머지는 기본값 (설계서 2절)
 export default function GoalSetupScreen() {
   const { markGoalCreated } = useSession();
   const insets = useSafeAreaInsets();
@@ -60,15 +62,23 @@ export default function GoalSetupScreen() {
   const [goalType, setGoalType] = useState<GoalType | null>(null);
   const [distanceKm, setDistanceKm] = useState(10);
   const [raceDate, setRaceDate] = useState(addDays(today, 12 * 7));
-  const [weeklyDays, setWeeklyDays] = useState(3);
   const [recent5k, setRecent5k] = useState('');
+  const [hasHr, setHasHr] = useState(false);
+  const [birthYear, setBirthYear] = useState('');
+  const [maxHr, setMaxHr] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<Goal | null>(null);
 
   const recent5kSec = recent5k.trim() === '' ? undefined : parseDuration(recent5k);
   const recent5kInvalid = recent5kSec === null || (recent5kSec !== undefined && (recent5kSec < 12 * 60 || recent5kSec > 90 * 60));
-  const steps: Step[] = goalType === 'HEALTH' ? ['type', 'schedule'] : ['type', 'detail', 'schedule'];
+  // 비워 두면 undefined, 형식이 틀리면 null
+  const birthYearNum = parseOptionalInt(birthYear);
+  const maxHrNum = parseOptionalInt(maxHr);
+  const birthYearInvalid =
+    hasHr && (birthYearNum === null || (birthYearNum !== undefined && (birthYearNum < 1930 || birthYearNum > THIS_YEAR - 10)));
+  const maxHrInvalid = hasHr && (maxHrNum === null || (maxHrNum !== undefined && (maxHrNum < 120 || maxHrNum > 230)));
+  const steps: Step[] = goalType === 'HEALTH' ? ['type', 'level'] : ['type', 'detail', 'level'];
   const stepIndex = steps.indexOf(step);
 
   const next = () => setStep(steps[stepIndex + 1]);
@@ -83,7 +93,7 @@ export default function GoalSetupScreen() {
   };
 
   const submit = async () => {
-    if (!goalType || recent5kInvalid) return;
+    if (!goalType || recent5kInvalid || birthYearInvalid || maxHrInvalid) return;
     setError(null);
     setSubmitting(true);
     const extra = recent5kSec ? { recent_5k_sec: recent5kSec } : {};
@@ -94,7 +104,13 @@ export default function GoalSetupScreen() {
           ? { type: 'IMPROVE', distance_km: distanceKm, ...extra }
           : { type: 'RACE', distance_km: distanceKm, target_date: toISODate(raceDate), ...extra };
     try {
-      await profileDb.update({ weekly_days: weeklyDays });
+      const existing = await profileDb.get();
+      await profileDb.update({
+        weekly_days: existing?.weekly_days ?? DEFAULT_WEEKLY_DAYS,
+        recent_5k_sec: recent5kSec ?? null,
+        has_hr_monitor: hasHr,
+        ...(hasHr ? { birth_year: birthYearNum ?? null, max_hr: maxHrNum ?? null } : {}),
+      });
       setCreated(await goalsDb.create(body));
       setStep('done');
     } catch (e) {
@@ -182,14 +198,10 @@ export default function GoalSetupScreen() {
           </>
         ) : null}
 
-        {step === 'schedule' ? (
+        {step === 'level' ? (
           <>
-            <Text style={styles.title}>일주일에 몇 번 달릴 수 있나요?</Text>
-            <View style={styles.chips}>
-              {WEEKLY_DAYS.map((n) => (
-                <Chip key={n} label={`${n}회`} selected={weeklyDays === n} onPress={() => setWeeklyDays(n)} />
-              ))}
-            </View>
+            <Text style={styles.title}>지금 실력을 알려 주세요</Text>
+            <Text style={styles.subtitle}>러닝 강도(Z1–Z5)와 목표 페이스를 맞추는 데 써요. 몰라도 괜찮아요.</Text>
 
             <Text style={styles.label}>최근 5K 기록 (선택)</Text>
             <TextField
@@ -200,6 +212,34 @@ export default function GoalSetupScreen() {
               onChangeText={setRecent5k}
             />
             {recent5kInvalid ? <Text style={styles.fieldError}>12:00 ~ 90:00 사이로 분:초 형식으로 적어 주세요.</Text> : null}
+            <Text style={styles.hint}>비워 두면 첫 러닝들로 수준을 계산해요.</Text>
+
+            <Text style={styles.label}>심박계(워치·가슴 스트랩)가 있나요?</Text>
+            <View style={styles.chips}>
+              <Chip label="없어요" selected={!hasHr} onPress={() => setHasHr(false)} />
+              <Chip label="있어요" selected={hasHr} onPress={() => setHasHr(true)} />
+            </View>
+            <Text style={styles.hint}>
+              {hasHr ? '쉬운 날은 심박 범위로, 빠른 날은 페이스로 안내해요.' : '페이스와 느낌(RPE)으로 강도를 안내해요.'}
+            </Text>
+
+            {hasHr ? (
+              <View style={styles.hrFields}>
+                <View style={styles.hrField}>
+                  <Text style={styles.smallLabel}>출생 연도</Text>
+                  <TextField icon="calendar-outline" placeholder="예: 1998" keyboardType="number-pad" maxLength={4} value={birthYear} onChangeText={setBirthYear} />
+                </View>
+                <View style={styles.hrField}>
+                  <Text style={styles.smallLabel}>최대 심박 (알면)</Text>
+                  <TextField icon="heart-outline" placeholder="예: 190" keyboardType="number-pad" maxLength={3} value={maxHr} onChangeText={setMaxHr} />
+                </View>
+              </View>
+            ) : null}
+            {birthYearInvalid ? <Text style={styles.fieldError}>출생 연도를 확인해 주세요.</Text> : null}
+            {maxHrInvalid ? <Text style={styles.fieldError}>최대 심박은 120–230 사이로 적어 주세요.</Text> : null}
+            {hasHr && !birthYearNum && !maxHrNum ? (
+              <Text style={styles.hint}>둘 중 하나를 알려 주시면 심박 범위를 보여 드려요 (최대 심박 ≈ 208 − 0.7 × 나이).</Text>
+            ) : null}
 
             {error ? (
               <View style={styles.error}>
@@ -215,7 +255,7 @@ export default function GoalSetupScreen() {
                 label="시작하기"
                 onPress={submit}
                 loading={submitting}
-                disabled={recent5kInvalid}
+                disabled={recent5kInvalid || birthYearInvalid || maxHrInvalid}
               />
             </View>
           </>
@@ -229,7 +269,7 @@ export default function GoalSetupScreen() {
             <Text style={styles.title}>준비됐어요!</Text>
             <Card style={styles.summary}>
               <SummaryRow label="목적" value={TYPES.find((t) => t.value === created.type)?.title ?? ''} />
-              <SummaryRow label="주간 횟수" value={`주 ${weeklyDays}회`} />
+              <SummaryRow label="강도 안내" value={hasHr ? '심박 + 페이스' : '페이스 + 느낌(RPE)'} />
               {created.type === 'HEALTH' ? (
                 <SummaryRow label="주간 목표 시간" value={`${created.weekly_minutes_target}분`} />
               ) : (
@@ -250,8 +290,8 @@ export default function GoalSetupScreen() {
             </Card>
             <Text style={styles.note}>
               {created.type === 'HEALTH'
-                ? '편한 강도로 꾸준히 달리는 계획을 짜 드릴게요.'
-                : '달릴수록 예상 기록이 실제 실력에 맞춰 갱신돼요.'}
+                ? '홈 화면에서 매번 다음 러닝의 거리와 강도를 추천해 드려요.'
+                : '홈 화면에서 매번 다음 러닝을 추천하고, 달릴수록 수준이 실제 실력에 맞춰 갱신돼요.'}
             </Text>
             <Button style={styles.cta} label="홈으로" onPress={markGoalCreated} />
           </>
@@ -259,6 +299,12 @@ export default function GoalSetupScreen() {
       </ScrollView>
     </KeyboardAvoidingView>
   );
+}
+
+function parseOptionalInt(text: string): number | undefined | null {
+  const t = text.trim();
+  if (t === '') return undefined;
+  return /^\d+$/.test(t) ? Number(t) : null;
 }
 
 function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
@@ -334,6 +380,10 @@ const styles = StyleSheet.create({
   dateText: { ...type.h3, color: colors.text },
   dateHint: { ...type.caption, color: colors.muted, marginTop: spacing.xs },
   dateButtons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
+  hint: { ...type.caption, color: colors.muted, marginTop: spacing.sm },
+  smallLabel: { ...type.caption, color: colors.textSecondary, marginBottom: spacing.xs },
+  hrFields: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.lg },
+  hrField: { flex: 1 },
   fieldError: { ...type.caption, color: colors.danger, marginTop: spacing.sm },
   error: {
     flexDirection: 'row',

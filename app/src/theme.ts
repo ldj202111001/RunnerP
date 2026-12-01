@@ -28,6 +28,15 @@ export const colors = {
   infoSoft: '#EAF0FE',
 };
 
+// 강도 존 색 (Z1 회색 → Z5 빨강, 러닝 워치에서 흔히 쓰는 순서)
+export const zoneColors = {
+  1: { fg: '#6B7280', bg: '#F1F2F4' },
+  2: { fg: '#2F6FEB', bg: '#EAF1FE' },
+  3: { fg: '#16A34A', bg: '#E7F6EC' },
+  4: { fg: '#EA7A0C', bg: '#FDF1E3' },
+  5: { fg: '#E5484D', bg: '#FDECEC' },
+} as const;
+
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 40 };
 
 export const radius = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 };

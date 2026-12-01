@@ -13,15 +13,19 @@ interface ProfileRow {
   birth_year: number | null;
   height_cm: number | null;
   weight_kg: number | null;
+  recent_5k_sec: number | null;
+  has_hr_monitor: number;
+  max_hr: number | null;
 }
 
 function toProfile(row: ProfileRow): Profile {
-  return { ...row, availability: fromJson<Profile['availability']>(row.availability) };
+  return { ...row, availability: fromJson<Profile['availability']>(row.availability), has_hr_monitor: row.has_hr_monitor === 1 };
 }
 
 export async function getProfile(db: Db): Promise<Profile | null> {
   const row = await db.getFirstAsync<ProfileRow>(
-    'SELECT weekly_days, availability, gender, birth_year, height_cm, weight_kg FROM profile WHERE id = 1',
+    `SELECT weekly_days, availability, gender, birth_year, height_cm, weight_kg, recent_5k_sec, has_hr_monitor, max_hr
+     FROM profile WHERE id = 1`,
     [],
   );
   return row ? toProfile(row) : null;
@@ -45,6 +49,12 @@ function validate(p: Profile): void {
   if (p.birth_year != null && (p.birth_year < 1900 || p.birth_year > 2100)) {
     throw new ValidationError('출생 연도를 확인해 주세요.');
   }
+  if (p.recent_5k_sec != null && (p.recent_5k_sec < 12 * 60 || p.recent_5k_sec > 90 * 60)) {
+    throw new ValidationError('최근 5K 기록은 12분–90분 사이여야 합니다.');
+  }
+  if (p.max_hr != null && (!Number.isInteger(p.max_hr) || p.max_hr < 120 || p.max_hr > 230)) {
+    throw new ValidationError('최대 심박은 120–230 사이여야 합니다.');
+  }
   if (p.height_cm != null && (p.height_cm <= 0 || p.height_cm >= 300)) {
     throw new ValidationError('키를 확인해 주세요.');
   }
@@ -60,11 +70,13 @@ export async function updateProfile(db: Db, body: Profile): Promise<Profile> {
   const next: Profile = { ...current, ...defined } as Profile;
   validate(next);
   await db.runAsync(
-    `INSERT INTO profile (id, weekly_days, availability, gender, birth_year, height_cm, weight_kg, updated_at)
-     VALUES (1, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    `INSERT INTO profile (id, weekly_days, availability, gender, birth_year, height_cm, weight_kg,
+       recent_5k_sec, has_hr_monitor, max_hr, updated_at)
+     VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
      ON CONFLICT (id) DO UPDATE SET
        weekly_days = excluded.weekly_days, availability = excluded.availability, gender = excluded.gender,
        birth_year = excluded.birth_year, height_cm = excluded.height_cm, weight_kg = excluded.weight_kg,
+       recent_5k_sec = excluded.recent_5k_sec, has_hr_monitor = excluded.has_hr_monitor, max_hr = excluded.max_hr,
        updated_at = excluded.updated_at`,
     [
       next.weekly_days,
@@ -73,6 +85,9 @@ export async function updateProfile(db: Db, body: Profile): Promise<Profile> {
       next.birth_year ?? null,
       next.height_cm ?? null,
       next.weight_kg ?? null,
+      next.recent_5k_sec ?? null,
+      next.has_hr_monitor ? 1 : 0,
+      next.max_hr ?? null,
     ],
   );
   return (await getProfile(db)) as Profile;

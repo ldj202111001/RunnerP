@@ -1,25 +1,36 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022"],
+    "lib": [
+      "ES2022"
+    ],
     "module": "nodenext",
     "moduleResolution": "nodenext",
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "strict": true,
     "skipLibCheck": true,
     "rootDir": "../src",
     "outDir": ".engine-check",
-    "paths": { "@/*": ["../src/*"] }
+    "paths": {
+      "@/*": [
+        "../src/*"
+      ]
+    }
   },
   "files": [
     "../src/engine/model.ts",
     "../src/engine/features.ts",
     "../src/engine/predictor.ts",
     "../src/engine/terrain.ts",
+    "../src/engine/zones.ts",
+    "../src/engine/planner.ts",
     "../src/db/sqlite.ts",
     "../src/db/schema.ts",
     "../src/db/profile.ts",
     "../src/db/runs.ts",
-    "../src/db/goals.ts"
+    "../src/db/goals.ts",
+    "../src/db/coach.ts"
   ]
 }

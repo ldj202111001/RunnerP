@@ -17,6 +17,9 @@ const { migrate, SCHEMA_VERSION } = require(`${out}/db/schema.js`);
 const { getProfile, updateProfile } = require(`${out}/db/profile.js`);
 const { createRun, deleteRun, getRun, listRuns, runHistory, summarizeRuns, PAGE_SIZE } = require(`${out}/db/runs.js`);
 const { createGoal, currentGoal, updateGoal } = require(`${out}/db/goals.js`);
+const { recommendation } = require(`${out}/db/coach.js`);
+const zones = require(`${out}/engine/zones.js`);
+const { recommendNext } = require(`${out}/engine/planner.js`);
 
 const model = createModel(JSON.parse(readFileSync(new URL('../assets/model/model_v1.json', import.meta.url), 'utf8')));
 setModel(model);
@@ -109,6 +112,9 @@ await check('프로필: 없음 → 만들기 → 보낸 필드만 바꾸기', as
     birth_year: null,
     height_cm: 172.5,
     weight_kg: null,
+    recent_5k_sec: null,
+    has_hr_monitor: false,
+    max_hr: null,
   });
   assert.equal(count('profile'), 1);
 });
@@ -218,6 +224,88 @@ await check('거래 묶음: 중간에 실패하면 러닝도 저장 안 됨', as
   ];
   await assert.rejects(createRun(db, runBody('2026-10-29T06:00:00Z', 2000, 700, { splits: dup })));
   assert.equal(count('runs'), before);
+});
+
+await check('수준: VDOT·존 페이스가 Daniels 표와 비슷 (5K 24:08 → VDOT 40)', async () => {
+  const v = zones.vdotFromPerformance(5000, 24 * 60 + 8);
+  assert.ok(Math.abs(v - 40) < 0.5, `VDOT ${v}`);
+  const t = zones.zoneTable(v, null);
+  assert.ok(Math.abs(t[3].paceSecPerKm[0] - 306) < 8, `역치 ${t[3].paceSecPerKm}`); // 5'06"
+  assert.ok(Math.abs(t[4].paceSecPerKm[0] - 282) < 8, `인터벌 ${t[4].paceSecPerKm}`); // 4'42"
+  for (let i = 1; i < 5; i++) assert.ok(t[i].paceSecPerKm[0] < t[i - 1].paceSecPerKm[0], '존이 오를수록 빠름');
+  assert.equal(t[0].hr, null);
+  assert.deepEqual(zones.zoneTable(v, 190)[1].hr, [114, 133]);
+  assert.equal(zones.estimateMaxHr(null, 1996, new Date('2026-12-01')), 187);
+  assert.equal(zones.zoneOfPace(t, 290), 5);
+  assert.equal(zones.zoneOfPace(t, 380), 2);
+});
+
+await check('수준: 최근 6주 최고 기록 > 입력 5K > 기본값', async () => {
+  const now = new Date('2026-12-01T09:00:00Z');
+  const run = (daysAgo, m, s) => ({ startedAt: new Date(now.getTime() - daysAgo * 86400000), distanceM: m, durationSec: s });
+  assert.equal(zones.estimateLevel([], null, now).source, 'default');
+  assert.equal(zones.estimateLevel([], 25 * 60, now).source, 'input_5k');
+  const lv = zones.estimateLevel([run(3, 5000, 32 * 60), run(10, 10000, 50 * 60), run(60, 5000, 18 * 60)], 30 * 60, now);
+  assert.equal(lv.source, 'runs'); // 60일 전 18분은 6주 밖이라 제외, 10K 50분이 최고
+  assert.ok(Math.abs(lv.vdot - zones.vdotFromPerformance(10000, 3000)) < 1e-9);
+});
+
+await check('추천 규칙: 강한 러닝 다음은 회복, 건강 목표는 이지, 기록 목표는 주 1회 강하게', async () => {
+  const lv = zones.estimateLevel([], 25 * 60, new Date());
+  const t = zones.zoneTable(lv.vdot, null);
+  const wed = new Date(2026, 11, 2, 7); // 수요일
+  const run = (daysAgo, zone, min) => ({
+    startedAt: new Date(wed.getTime() - daysAgo * 86400000),
+    distanceM: ((min * 60) / ((t[zone - 1].paceSecPerKm[0] + t[zone - 1].paceSecPerKm[1]) / 2)) * 1000,
+    durationSec: min * 60,
+    rpe: null,
+  });
+  const easyWeeks = [20, 17, 15, 13, 10, 8, 6, 4].map((d) => run(d, 2, 35));
+  const improve = { type: 'IMPROVE', distanceKm: 10, targetDate: null };
+
+  const hard = recommendNext(improve, lv, [...easyWeeks, run(1, 5, 40)], null, wed);
+  assert.equal(hard.kind, 'RECOVERY');
+  assert.equal(hard.zone, 1);
+
+  const health = recommendNext({ type: 'HEALTH', distanceKm: null, targetDate: null }, lv, easyWeeks, null, wed);
+  assert.equal(health.kind, 'EASY');
+  assert.equal(health.durationMin, 35);
+
+  const quality = recommendNext(improve, lv, easyWeeks, null, wed);
+  assert.equal(quality.kind, 'INTERVAL');
+  assert.equal(quality.steps[1].repeat, 5);
+  assert.equal(quality.durationMin, 10 + 5 * 3 + 4 * 2 + 10);
+
+  const beginner = recommendNext(improve, lv, [], null, wed);
+  assert.equal(beginner.kind, 'EASY');
+  assert.equal(beginner.durationMin, 25);
+
+  const half = recommendNext({ type: 'IMPROVE', distanceKm: 21.0975, targetDate: null }, lv, easyWeeks, null, wed);
+  assert.equal(half.kind, 'TEMPO');
+
+  const sat = new Date(2026, 11, 5, 7);
+  const shifted = easyWeeks.map((r) => ({ ...r, startedAt: new Date(r.startedAt.getTime() + 3 * 86400000) }));
+  assert.equal(recommendNext(improve, lv, shifted, null, sat).kind, 'LONG');
+
+  const spike = recommendNext(improve, lv, [...easyWeeks, run(3, 2, 90), run(2, 2, 90)], null, wed);
+  assert.equal(spike.kind, 'RECOVERY'); // ACWR > 1.5
+
+  const raceSoon = recommendNext({ type: 'RACE', distanceKm: 10, targetDate: '2026-12-04' }, lv, easyWeeks, null, wed);
+  assert.match(raceSoon.reason, /대회 2일 전/);
+});
+
+await check('추천: 심박계가 있으면 Z1–Z3는 심박으로 안내', async () => {
+  const now = new Date('2026-12-02T07:00:00+09:00');
+  await updateProfile(db, { recent_5k_sec: 25 * 60, has_hr_monitor: true, birth_year: 1996 });
+  const rec = await recommendation(db, now);
+  assert.ok(rec);
+  assert.ok(rec.zoneInfo.hr, '심박 범위');
+  assert.equal(rec.useHr, rec.zone <= 3);
+  await updateProfile(db, { has_hr_monitor: false });
+  const noHr = await recommendation(db, now);
+  assert.equal(noHr.zoneInfo.hr, null);
+  assert.equal(noHr.useHr, false);
+  await assert.rejects(updateProfile(db, { max_hr: 300 }), ValidationError);
 });
 
 console.log(`\n${passed}개 통과${process.exitCode ? ', 실패 있음' : ''}`);
