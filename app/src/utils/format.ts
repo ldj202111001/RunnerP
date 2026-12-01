@@ -15,6 +15,12 @@ export function formatPace(secPerKm: number): string {
   return `${Math.floor(secPerKm / 60)}'${pad(Math.round(secPerKm % 60))}"`;
 }
 
+// 목표 종목 이름: 5K / 10K / 하프 / 풀, 그 밖은 "7km"
+const DISTANCE_LABELS: Record<number, string> = { 5: '5K', 10: '10K', 21.0975: '하프', 42.195: '풀' };
+export function distanceLabel(km: number): string {
+  return DISTANCE_LABELS[km] ?? `${km}km`;
+}
+
 // 5.02 (km)
 export function formatKm(meters: number): string {
   return (meters / 1000).toFixed(2);

@@ -9,7 +9,7 @@ import type { RunCreateRequest } from '@/db/types';
 import { Button } from '@/components/Button';
 import { RoundButton } from '@/components/RoundButton';
 import { RunMap } from '@/components/RunMap';
-import { NextRunCard, TargetBar, useRecommendation } from '@/components/Workout';
+import { NextRunCard, RecapLines, TargetBar, useRecommendation } from '@/components/Workout';
 import { useRunTracker, type TrackerView } from '@/sensors/useRunTracker';
 import { runBuffer } from '@/storage/runBuffer';
 import { colors, radius, shadow, spacing, type } from '@/theme';
@@ -141,7 +141,10 @@ export default function RunTrackingScreen() {
           <View style={styles.idleHeader}>
             <Text style={styles.idleTitle}>달릴 준비 되셨나요?</Text>
             {rec ? (
-              <NextRunCard rec={rec} onPress={() => router.navigate('/today')} />
+              <View style={styles.recBox}>
+                <NextRunCard rec={rec} onPress={() => router.navigate('/today')} />
+                <RecapLines rec={rec} />
+              </View>
             ) : (
               <Text style={styles.idleSub}>시작을 누르면 거리·페이스를 기록합니다.</Text>
             )}
@@ -338,6 +341,7 @@ const styles = StyleSheet.create({
   },
   panelIdle: { paddingTop: spacing.xxl },
   idleHeader: { alignItems: 'stretch', gap: spacing.lg, marginBottom: spacing.xl },
+  recBox: { gap: spacing.sm },
   idleTitle: { ...type.h2, color: colors.text, textAlign: 'center' },
   idleSub: { ...type.body, color: colors.textSecondary, textAlign: 'center', marginTop: -spacing.md },
   handleArea: { alignItems: 'center', paddingTop: spacing.md, paddingBottom: spacing.lg },

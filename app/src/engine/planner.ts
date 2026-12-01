@@ -7,7 +7,7 @@
 //  4) 주말에는 장거리(LSD) 1회
 //  5) 대회 직전 2주는 양을 줄이고(테이퍼), 대회 이틀 전부터는 짧은 이지런
 
-import { zoneOfHr, zoneOfPace, zoneOfRpe, zoneTable, type Level, type Zone, type ZoneInfo } from './zones';
+import { raceTimeFromVdot, zoneOfHr, zoneOfPace, zoneOfRpe, zoneTable, type Level, type Zone, type ZoneInfo } from './zones';
 
 export type WorkoutKind = 'RECOVERY' | 'EASY' | 'LONG' | 'MARATHON' | 'TEMPO' | 'INTERVAL' | 'RACE_DAY';
 export type GoalKind = 'HEALTH' | 'IMPROVE' | 'RACE';
@@ -25,6 +25,22 @@ export interface PlannerGoal {
   distanceKm: number | null;
   targetDate: string | null; // YYYY-MM-DD
   intensity?: number | null; // 러너 성향 0 일반인 – 50 기록 깨기 – 100 운동선수. 비우면 목표 종류로 (defaultIntensity)
+  targetTimeSec?: number | null; // 목표 기록 (기록·대회 목표)
+}
+
+// 최근 7일 요약 (주간 통계 한 줄)
+export interface WeekSummary {
+  km: number;
+  runs: number;
+  easyPct: number | null; // 달린 시간 중 Z1–Z3 비율 (80/20), 러닝이 없으면 null
+  loadRatio: number | null; // ACWR (최근 7일 부하 ÷ 4주 주평균), 기록이 2주 미만이면 null
+}
+
+// 목표 진행 한 줄: 지금 수준(VDOT)이면 목표 종목을 몇 분에 뛸지 (공식, ML 아님)
+export interface GoalEstimate {
+  distanceKm: number;
+  estimateSec: number;
+  targetSec: number | null;
 }
 
 // 러너 성향 (사용자 설정 슬라이더). 0·50·100은 온보딩의 세 가지 목적
@@ -66,6 +82,8 @@ export interface Recommendation {
   useHr: boolean; // 심박으로 강도를 맞추라고 안내할지 (심박 기준이 있고 Z1–Z3일 때)
   zones: ZoneInfo[];
   level: Level;
+  week: WeekSummary;
+  goalEstimate: GoalEstimate | null; // 종목이 없는 건강 목표는 null
 }
 
 const DAY_MS = 86_400_000;
@@ -158,6 +176,22 @@ export function recommendNext(
   const chronic = last28.reduce((s, r) => s + runLoad(r, zones, maxHr), 0) / 4;
   const acwr = spanDays >= 14 && chronic > 0 ? acute / chronic : null;
 
+  const weekMin = last7.reduce((s, r) => s + r.durationSec / 60, 0);
+  const easyMin = last7.filter((r) => runZone(r, zones, maxHr) <= 3).reduce((s, r) => s + r.durationSec / 60, 0);
+  const week: WeekSummary = {
+    km: Math.round(last7.reduce((s, r) => s + r.distanceM, 0) / 100) / 10,
+    runs: last7.length,
+    easyPct: weekMin > 0 ? Math.round((easyMin / weekMin) * 100) : null,
+    loadRatio: acwr == null ? null : Math.round(acwr * 10) / 10,
+  };
+  const goalEstimate: GoalEstimate | null = goal.distanceKm
+    ? {
+        distanceKm: goal.distanceKm,
+        estimateSec: Math.round(raceTimeFromVdot(level.vdot, goal.distanceKm * 1000)),
+        targetSec: goal.targetTimeSec ?? null,
+      }
+    : null;
+
   // 대회까지 남은 날
   const daysToRace = goal.type === 'RACE' && goal.targetDate ? daysUntil(goal.targetDate, now) : null;
   const taper = daysToRace != null && daysToRace >= 0 && daysToRace <= 14 ? (daysToRace <= 7 ? 0.5 : 0.7) : 1;
@@ -188,6 +222,8 @@ export function recommendNext(
       useHr: zoneInfo.hr != null && zone <= 3,
       zones,
       level,
+      week,
+      goalEstimate,
     };
   };
   const single = (kind: WorkoutKind, zone: Zone, minutes: number, reason: string) =>

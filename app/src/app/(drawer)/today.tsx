@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { Card, SectionTitle } from '@/components/Card';
-import { hrRange, paceRange, targetOf, useRecommendation, ZoneBadge } from '@/components/Workout';
+import { hrRange, paceRange, RecapLines, targetOf, useRecommendation, ZoneBadge } from '@/components/Workout';
 import type { Recommendation, WorkoutStep } from '@/engine/planner';
 import type { Level } from '@/engine/zones';
 import { colors, radius, spacing, type, zoneColors } from '@/theme';
@@ -87,6 +87,9 @@ export default function TodayScreen() {
         </View>
       </Card>
       <Text style={styles.levelNote}>{LEVEL_SOURCE[rec.level.source]}</Text>
+      <Card style={styles.recap}>
+        <RecapLines rec={rec} />
+      </Card>
 
       <Button style={styles.cta} icon="play" label="이 러닝 시작하기" onPress={() => router.navigate('/')} />
     </ScrollView>
@@ -204,5 +207,6 @@ const styles = StyleSheet.create({
   levelLabel: { ...type.caption, color: colors.muted },
   levelValue: { ...type.stat, color: colors.text, marginTop: 2 },
   levelNote: { ...type.caption, color: colors.muted, marginTop: spacing.sm },
+  recap: { marginTop: spacing.md },
   cta: { marginTop: spacing.xxl },
 });

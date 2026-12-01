@@ -43,6 +43,7 @@ export async function recommendation(
       distanceKm: goal.distance_km,
       targetDate: goal.target_date,
       intensity: intensity ?? profile?.intensity ?? null,
+      targetTimeSec: goal.target_time_sec,
     },
     level,
     runs,

@@ -372,4 +372,31 @@ await check('강도 판단 순서: 심박 → RPE → 페이스 (RPE를 입력�
   assert.equal(zones.zoneOfHr(150, 190), 3);
 });
 
+await check('한 줄 요약: 최근 7일 거리·횟수·쉬운 비율, 지금 실력이면 목표 종목 몇 분', async () => {
+  const lv = zones.estimateLevel([], 25 * 60, new Date());
+  const t = zones.zoneTable(lv.vdot, null);
+  const wed = new Date(2026, 11, 2, 7);
+  const run = (daysAgo, zone, min) => ({
+    startedAt: new Date(wed.getTime() - daysAgo * 86400000),
+    distanceM: ((min * 60) / ((t[zone - 1].paceSecPerKm[0] + t[zone - 1].paceSecPerKm[1]) / 2)) * 1000,
+    durationSec: min * 60,
+    rpe: null,
+  });
+  const runs = [20, 17, 15, 13, 10, 8, 6, 4].map((d) => run(d, 2, 35)).concat([run(2, 5, 30)]);
+  const rec = recommendNext({ type: 'IMPROVE', distanceKm: 10, targetDate: null, targetTimeSec: 3000 }, lv, runs, null, wed);
+  assert.equal(rec.week.runs, 3); // 6·4·2일 전
+  assert.equal(rec.week.easyPct, 70); // 70분 이지 / 100분
+  const km = runs.slice(-3).reduce((s, r) => s + r.distanceM, 0) / 1000;
+  assert.ok(Math.abs(rec.week.km - km) <= 0.05);
+  assert.ok(rec.week.loadRatio != null);
+  // 5K 25:00 → 10K 약 52분 (Daniels 표 VDOT 38.3: 51:57)
+  assert.equal(rec.goalEstimate.estimateSec, Math.round(zones.raceTimeFromVdot(lv.vdot, 10000)));
+  assert.ok(Math.abs(rec.goalEstimate.estimateSec - 3117) < 30);
+  assert.equal(rec.goalEstimate.targetSec, 3000);
+
+  const health = recommendNext({ type: 'HEALTH', distanceKm: null, targetDate: null }, lv, [], null, wed);
+  assert.equal(health.goalEstimate, null);
+  assert.deepEqual(health.week, { km: 0, runs: 0, easyPct: null, loadRatio: null });
+});
+
 console.log(`\n${passed}개 통과${process.exitCode ? ', 실패 있음' : ''}`);

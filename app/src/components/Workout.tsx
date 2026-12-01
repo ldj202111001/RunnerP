@@ -9,7 +9,7 @@ import { coachDb } from '@/db';
 import type { Recommendation } from '@/engine/planner';
 import type { Zone, ZoneInfo } from '@/engine/zones';
 import { colors, radius, spacing, type, zoneColors } from '@/theme';
-import { formatPace } from '@/utils/format';
+import { distanceLabel, formatDuration, formatPace } from '@/utils/format';
 
 // 화면에 올 때마다 추천을 다시 계산합니다 (러닝을 저장하고 돌아오면 바로 바뀜).
 export function useRecommendation(): Recommendation | null {
@@ -79,6 +79,45 @@ export function NextRunCard({ rec, onPress }: { rec: Recommendation; onPress: ()
   );
 }
 
+// 추천 카드 아래 두 줄: 목표 진행(지금 실력이면 몇 분) + 최근 7일 요약
+export function goalLine(rec: Recommendation): string | null {
+  const g = rec.goalEstimate;
+  if (!g) return null;
+  const est = `지금 실력이면 ${distanceLabel(g.distanceKm)} ${formatDuration(g.estimateSec * 1000)}`;
+  return g.targetSec ? `${est} · 목표 ${formatDuration(g.targetSec * 1000)}` : est;
+}
+
+export function weekLine(rec: Recommendation): string {
+  const w = rec.week;
+  if (w.runs === 0) return '최근 7일 러닝 없음';
+  const parts = [`최근 7일 ${w.km.toFixed(1)}km`, `${w.runs}회`];
+  if (w.easyPct != null) parts.push(`쉬운 러닝 ${w.easyPct}%`);
+  if (w.loadRatio != null) parts.push(`부하 평소의 ${w.loadRatio.toFixed(1)}배`);
+  return parts.join(' · ');
+}
+
+export function RecapLines({ rec }: { rec: Recommendation }) {
+  const goal = goalLine(rec);
+  return (
+    <View style={styles.recap}>
+      {goal ? (
+        <View style={styles.recapRow}>
+          <Ionicons name="flag-outline" size={14} color={colors.muted} />
+          <Text style={styles.recapText} numberOfLines={1}>
+            {goal}
+          </Text>
+        </View>
+      ) : null}
+      <View style={styles.recapRow}>
+        <Ionicons name="calendar-outline" size={14} color={colors.muted} />
+        <Text style={styles.recapText} numberOfLines={1}>
+          {weekLine(rec)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 // 측정 중 패널 위의 목표 강도 막대. 페이스 안내일 때는 현재 페이스가 범위 안인지 알려 줍니다.
 export function TargetBar({ rec, currentPace }: { rec: Recommendation; currentPace: number }) {
   // 인터벌처럼 여러 존이 섞인 날은 핵심 존만 보여 줍니다.
@@ -122,6 +161,9 @@ const styles = StyleSheet.create({
   cardTitle: { ...type.bodyStrong, color: colors.text, marginTop: 2 },
   cardTarget: { ...type.bodyStrong, fontVariant: ['tabular-nums'], marginTop: 1 },
   cardZone: { ...type.caption, color: colors.muted },
+  recap: { gap: 4, paddingHorizontal: spacing.xs },
+  recapRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  recapText: { ...type.caption, color: colors.textSecondary, fontVariant: ['tabular-nums'], flex: 1 },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',

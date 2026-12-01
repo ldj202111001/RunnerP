@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goalsDb } from '@/db';
 import type { Goal } from '@/db/types';
 import { colors, radius, spacing, type } from '@/theme';
-import { formatDate, formatDuration } from '@/utils/format';
+import { distanceLabel, formatDate, formatDuration } from '@/utils/format';
 
 // 왼쪽 위 ☰ 버튼으로 여는 옆 메뉴: 러닝(지도·측정) / 추천 / 계획 / 기록 / 사용자 설정
 // 앱을 켜면 index(지도)에서 시작합니다. 지도 화면은 헤더 없이 떠 있는 메뉴 버튼을 씁니다.
@@ -63,11 +63,10 @@ export default function DrawerLayout() {
   );
 }
 
-const DISTANCE_LABELS: Record<number, string> = { 5: '5K', 10: '10K', 21.0975: '하프', 42.195: '풀' };
 
 // 머리말에 보여 줄 목표 한 줄 (제목·부제)
 function describeGoal(goal: Goal): [string, string] {
-  const label = goal.distance_km ? (DISTANCE_LABELS[goal.distance_km] ?? `${goal.distance_km}km`) : '';
+  const label = goal.distance_km ? distanceLabel(goal.distance_km) : '';
   switch (goal.type) {
     case 'HEALTH':
       return ['건강하게 꾸준히', `주 ${goal.weekly_minutes_target ?? 150}분 달리기`];
