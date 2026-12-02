@@ -11,6 +11,7 @@ import { RoundButton } from '@/components/RoundButton';
 import { RunMap } from '@/components/RunMap';
 import { NextRunCard, RecapLines, TargetBar, useRecommendation } from '@/components/Workout';
 import { useRunTracker, type TrackerView } from '@/sensors/useRunTracker';
+import { usePaceVoice, useVoiceEnabled, voiceAvailable } from '@/sensors/voiceCoach';
 import { runBuffer } from '@/storage/runBuffer';
 import { colors, radius, shadow, spacing, type } from '@/theme';
 import { formatDuration, formatKm, formatPace } from '@/utils/format';
@@ -36,6 +37,8 @@ export default function RunTrackingScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const rec = useRecommendation();
+  const [voiceOn, toggleVoice] = useVoiceEnabled();
+  usePaceVoice(rec, view, voiceOn);
 
   // 손잡이(─)를 탭하면 토글, 위로 끌면 열고 아래로 끌면 닫습니다.
   const handlePan = useMemo(
@@ -128,11 +131,28 @@ export default function RunTrackingScreen() {
             </View>
           ) : null}
         </View>
-        {!follow ? (
-          <Pressable style={styles.fab} onPress={() => setFollow(true)} accessibilityLabel="내 위치로 이동">
-            <Ionicons name="locate" size={22} color={colors.primary} />
-          </Pressable>
-        ) : null}
+        <View style={styles.topLeft} pointerEvents="box-none">
+          {!follow ? (
+            <Pressable style={styles.fab} onPress={() => setFollow(true)} accessibilityLabel="내 위치로 이동">
+              <Ionicons name="locate" size={22} color={colors.primary} />
+            </Pressable>
+          ) : null}
+          {voiceAvailable ? (
+            <Pressable
+              style={styles.fab}
+              onPress={toggleVoice}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: voiceOn }}
+              accessibilityLabel="페이스 음성 안내"
+            >
+              <Ionicons
+                name={voiceOn ? 'volume-high' : 'volume-mute'}
+                size={22}
+                color={voiceOn ? colors.primary : colors.muted}
+              />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       {/* 안드로이드 내비게이션 바(홈·뒤로가기)에 가리지 않도록 아래 여백에 시스템 영역만큼 더합니다. */}
