@@ -44,7 +44,7 @@ start_phone.bat  app에서 npx expo start (개발 빌드 앱이 PC에서 JS를 �
 지도는 네이버 지도(`@mj-studio/react-native-naver-map`)라 Expo Go가 아니라 **개발 빌드**가 필요하다. Expo Go로 열면 `RunMap.tsx`가 Leaflet(OSM) 지도로 대신 그린다.
 - 키: 네이버 클라우드 플랫폼 Maps Client ID, 패키지명 `com.runnerp.app`. EAS에는 `NAVER_MAP_CLIENT_ID` 환경변수로, 로컬은 `app/.env`(git에 없음, `app/.env.example` 참고).
 - 개발 빌드 만들기: `cd app; npx eas-cli@latest build --profile development --platform android` → 나온 APK를 폰에 설치. 네이티브 패키지나 키를 바꿨을 때만 다시 빌드한다 (JS 수정은 그대로 반영).
-- 밖에서 쓸 설치용 APK(PC 없이 실행): `cd app; npx eas-cli@latest build --profile preview --platform android`. EAS의 preview 환경에도 `NAVER_MAP_CLIENT_ID`가 있어야 한다. 개발 빌드와 패키지명이 같아 폰에 설치하면 개발 빌드를 덮어쓴다(데이터는 유지). 업로드는 루트 `.easignore`로 app/만 보낸다(없으면 2GB 한도 초과). C 드라이브가 꽉 차면 `TMP`·`TEMP`를 D 드라이브 폴더로 두고 빌드
+- 밖에서 쓸 설치용 APK(PC 없이 실행): `cd app; npx eas-cli@latest build --profile preview --platform android`. EAS의 preview 환경에도 `NAVER_MAP_CLIENT_ID`가 있어야 한다. 개발 빌드와 패키지명이 같아 폰에 설치하면 개발 빌드를 덮어쓴다(데이터는 유지). 업로드는 루트 `.easignore`로 app/만 보낸다(없으면 2GB 한도 초과). C 드라이브가 꽉 차면 `TMP`·`TEMP`를 D 드라이브 폴더로 두고 빌드. 배포용 빌드의 R8(코드 줄이기)은 꺼 둠(`app.json`의 expo-build-properties): 켜면 WorkManager의 Room DB 클래스가 지워져 APK가 켜자마자 튕겼음(2026-12-03). USB 디버깅 없이 튕김 원인 보기: 개발자 옵션 → 버그 신고 → zip의 `dumpstate.txt`에서 `FATAL EXCEPTION`
 - 앱 검사: `cd app; npx expo lint; npx tsc --noEmit`
 - 엔진 검사: `cd app; npm run check:engine` (`src/engine`의 모델 예측·피처·지형이 파이썬과 같은 값인지, 검사 데이터는 `app/scripts/engine-parity.json`)
 - 폰 DB 검사: `cd app; npm run check:db` (`src/db`를 Node 내장 SQLite로 실행해 저장·조회·목표 예측·입력 검사 확인)
