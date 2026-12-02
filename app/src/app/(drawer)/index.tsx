@@ -136,7 +136,7 @@ export default function RunTrackingScreen() {
       </View>
 
       {/* 안드로이드 내비게이션 바(홈·뒤로가기)에 가리지 않도록 아래 여백에 시스템 영역만큼 더합니다. */}
-      <View style={[styles.panel, { paddingBottom: spacing.xl + insets.bottom }, !showMetrics && styles.panelIdle]}>
+      <View style={[styles.panel, { paddingBottom: (showMetrics ? spacing.xl : spacing.lg) + insets.bottom }, !showMetrics && styles.panelIdle]}>
         {!showMetrics ? (
           <View style={styles.idleHeader}>
             <Text style={styles.idleTitle}>달릴 준비 되셨나요?</Text>
@@ -180,19 +180,19 @@ export default function RunTrackingScreen() {
 
         {view.error ? <Text style={styles.error}>{view.error}</Text> : null}
 
-        <View style={styles.controls}>
+        <View style={[styles.controls, !showMetrics && styles.controlsIdle]}>
           {view.status === 'idle' ? (
             <RoundButton
               icon="play"
               label="시작"
-              size={88}
+              size={72}
               onPress={() => {
                 setFollow(true);
                 void start();
               }}
             />
           ) : view.status === 'starting' ? (
-            <RoundButton icon="play" label="GPS 준비 중" size={88} loading onPress={() => {}} />
+            <RoundButton icon="play" label="GPS 준비 중" size={72} loading onPress={() => {}} />
           ) : view.status === 'running' ? (
             <RoundButton icon="pause" label="일시정지" bg={colors.ink} onPress={() => void pause()} />
           ) : (
@@ -339,11 +339,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     ...shadow.float,
   },
-  panelIdle: { paddingTop: spacing.xxl },
-  idleHeader: { alignItems: 'stretch', gap: spacing.lg, marginBottom: spacing.xl },
+  panelIdle: { paddingTop: spacing.lg },
+  idleHeader: { alignItems: 'stretch', gap: spacing.md },
   recBox: { gap: spacing.sm },
-  idleTitle: { ...type.h2, color: colors.text, textAlign: 'center' },
-  idleSub: { ...type.body, color: colors.textSecondary, textAlign: 'center', marginTop: -spacing.md },
+  idleTitle: { ...type.h3, fontSize: 19, color: colors.text, textAlign: 'center' },
+  idleSub: { ...type.body, color: colors.textSecondary, textAlign: 'center', marginTop: -spacing.sm },
   handleArea: { alignItems: 'center', paddingTop: spacing.md, paddingBottom: spacing.lg },
   handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border },
   compact: {
@@ -386,5 +386,6 @@ const styles = StyleSheet.create({
     gap: spacing.xxxl,
     marginTop: spacing.xl,
   },
-  retry: { marginTop: spacing.xl },
+  controlsIdle: { marginTop: spacing.lg },
+  retry: { marginTop: spacing.lg },
 });
