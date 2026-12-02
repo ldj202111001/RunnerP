@@ -182,6 +182,9 @@ export default function RunTrackingScreen() {
 
         {!showMetrics ? null : panelOpen ? (
           <>
+            {view.status === 'starting' ? (
+              <Text style={styles.waiting}>GPS가 잡히면 바로 시작해요. 하늘이 트인 곳에 서 주세요.</Text>
+            ) : null}
             {view.status === 'paused' ? (
               <View style={styles.pausedBadge}>
                 <Ionicons name="pause" size={12} color={colors.warning} />
@@ -212,7 +215,7 @@ export default function RunTrackingScreen() {
         ) : (
         <View style={styles.controls}>
           {view.status === 'starting' ? (
-            <RoundButton icon="play" label="GPS 준비 중" loading onPress={() => {}} />
+            <RoundButton icon="close" label="GPS 찾는 중 · 취소" bg={colors.surfaceAlt} fg={colors.text} onPress={() => void discard()} />
           ) : view.status === 'running' ? (
             <RoundButton icon="pause" label="일시정지" bg={colors.ink} onPress={() => void pause()} />
           ) : (
@@ -386,6 +389,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   pausedText: { ...type.label, color: colors.warning },
+  waiting: { ...type.body, color: colors.muted, textAlign: 'center', marginBottom: spacing.sm },
   main: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6 },
   distance: { ...type.display, fontSize: 72, fontWeight: '800', color: colors.text },
   unit: { ...type.h3, color: colors.muted },

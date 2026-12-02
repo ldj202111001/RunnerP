@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RunCreateRequest } from '@/db/types';
 import { runBuffer, type ActiveRun } from '@/storage/runBuffer';
 import { startBarometer } from './altitude';
-import { filterFix } from './gpsFilter';
+import { filterFix, MAX_ACCURACY_M, SMOOTH_FIXES, smoothFix, type GpsFix } from './gpsFilter';
 import { startStepCounter } from './pedometer';
 import {
   distanceBetween,
@@ -129,6 +129,7 @@ export function useRunTracker() {
   const stepsNow = useRef(0); // 현재 걸음수 구독의 누적
   const distance = useRef(0);
   const lastAccepted = useRef<TrackPoint | null>(null); // 현재 구간의 마지막 지점
+  const recentFixes = useRef<GpsFix[]>([]); // 위치 평균용 최근 GPS (구간이 바뀌면 비움)
   const gpsAccuracy = useRef<number | null>(null);
   const position = useRef<LatLng | null>(null);
   const lastPersist = useRef(0);
@@ -194,11 +195,25 @@ export function useRunTracker() {
   const onLocation = useCallback(
     (loc: Location.LocationObject) => {
       const current = run.current;
-      if (!current || status.current !== 'running') return;
+      if (!current || (status.current !== 'running' && status.current !== 'starting')) return;
       gpsAccuracy.current = loc.coords.accuracy;
       position.current = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
 
-      const fix = {
+      // 시작을 누른 뒤 쓸 만한 GPS가 처음 잡히는 순간부터 시간을 잽니다 (그 전엔 0:00에서 기다림).
+      if (status.current === 'starting') {
+        if (loc.coords.accuracy != null && loc.coords.accuracy > MAX_ACCURACY_M) {
+          refresh();
+          return;
+        }
+        const now = Date.now();
+        current.startedAt = now;
+        resumedAt.current = now;
+        stepBase.current = -stepsNow.current; // 기다리는 동안 센 걸음은 빼기
+        status.current = 'running';
+        void persist();
+      }
+
+      const raw: GpsFix = {
         timestamp: loc.timestamp,
         latitude: loc.coords.latitude,
         longitude: loc.coords.longitude,
@@ -206,6 +221,12 @@ export function useRunTracker() {
         accuracy: loc.coords.accuracy,
         speed: loc.coords.speed,
       };
+      // 오차가 너무 큰 GPS는 평균에도 넣지 않습니다.
+      if (raw.accuracy == null || raw.accuracy <= MAX_ACCURACY_M) {
+        recentFixes.current.push(raw);
+        if (recentFixes.current.length > SMOOTH_FIXES) recentFixes.current.shift();
+      }
+      const fix = recentFixes.current.length ? smoothFix(recentFixes.current) : raw;
       if (filterFix(lastAccepted.current, fix) === 'accept') {
         const point: TrackPoint = {
           timestamp: fix.timestamp,
@@ -253,29 +274,35 @@ export function useRunTracker() {
       refresh();
 
       const problem = await checkLocation();
+      if (status.current !== 'starting') return; // 기다리는 사이 취소함
       if (problem) {
         status.current = 'idle';
         refresh(problem);
         return;
       }
 
-      const now = Date.now();
-      run.current = { startedAt: now, elapsedMs: 0, segment: 0, steps: 0, points: [], plannedSessionId };
+      // 시계는 아직 멈춰 있습니다. 첫 GPS가 잡히면 onLocation이 'running'으로 바꾸고 시작 시각을 정합니다.
+      run.current = { startedAt: Date.now(), elapsedMs: 0, segment: 0, steps: 0, points: [], plannedSessionId };
       elapsedBase.current = 0;
-      resumedAt.current = now;
+      resumedAt.current = null;
       stepBase.current = 0;
       stepsNow.current = 0;
       stepSamples.current = [];
       distance.current = 0;
       lastAccepted.current = null;
-      status.current = 'running';
+      recentFixes.current = [];
 
       await activateKeepAwakeAsync(KEEP_AWAKE_TAG);
       await startSensors();
-      await persist();
+      if ((status.current as TrackerStatus) === 'idle') {
+        // 센서를 켜는 사이 취소함
+        stopSensors();
+        baroSub.current?.remove();
+        baroSub.current = null;
+      }
       refresh();
     },
-    [persist, refresh, startSensors],
+    [refresh, startSensors, stopSensors],
   );
 
   const pause = useCallback(async () => {
@@ -298,6 +325,7 @@ export function useRunTracker() {
     // 새 구간: 일시정지 동안 이동한 거리는 세지 않습니다.
     run.current.segment += 1;
     lastAccepted.current = null;
+    recentFixes.current = [];
     resumedAt.current = Date.now();
     status.current = 'running';
     await activateKeepAwakeAsync(KEEP_AWAKE_TAG);
