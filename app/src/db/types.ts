@@ -97,6 +97,7 @@ export interface Run extends RunCreateRequest {
 export interface RunFeedbackRequest {
   rpe?: number | null; // 1–10
   memo?: string | null;
+  avg_hr?: number | null; // 워치에 나온 평균 심박을 직접 입력 (bpm, 40–230)
 }
 
 export interface PlannedSession {

@@ -109,17 +109,23 @@ export async function listRuns(
 
 const MAX_MEMO = 500;
 
-// 러닝 후 체감 강도(RPE)와 메모. RPE가 있으면 훈련 부하 sRPE = 분 × RPE도 함께 저장
+// 러닝 후 체감 강도(RPE)·메모·평균 심박. RPE가 있으면 훈련 부하 sRPE = 분 × RPE도 함께 저장
 export async function saveFeedback(db: Db, id: number, body: RunFeedbackRequest): Promise<Run> {
   const run = await getRun(db, id);
   const rpe = body.rpe === undefined ? run.rpe : body.rpe;
   const memo = body.memo === undefined ? run.memo : body.memo?.trim() || null;
+  const avgHr = body.avg_hr === undefined ? run.avg_hr : body.avg_hr;
   if (rpe != null && (!Number.isInteger(rpe) || rpe < 1 || rpe > 10)) {
     throw new ValidationError('체감 강도는 1–10 사이여야 합니다.');
   }
+  if (avgHr != null && (!Number.isInteger(avgHr) || avgHr < 40 || avgHr > 230)) {
+    throw new ValidationError('평균 심박은 40–230 사이여야 합니다.');
+  }
   if (memo != null && memo.length > MAX_MEMO) throw new ValidationError(`메모는 ${MAX_MEMO}자까지 쓸 수 있습니다.`);
   const load = rpe != null ? Math.round((run.duration_sec / 60) * rpe) : null;
-  await db.runAsync('UPDATE runs SET rpe = ?, load = ?, memo = ? WHERE id = ?', [rpe, load, memo, id]);
+  await db.runAsync('UPDATE runs SET rpe = ?, load = ?, memo = ?, avg_hr = ? WHERE id = ?', [rpe, load, memo, avgHr, id]);
+  // 심박을 적었다면 심박계가 있는 사람: 추천에 심박 범위를 함께 보여 줌
+  if (avgHr != null) await db.runAsync('UPDATE profile SET has_hr_monitor = 1 WHERE id = 1', []);
   return getRun(db, id);
 }
 

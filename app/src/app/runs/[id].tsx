@@ -6,22 +6,27 @@ import { runsDb } from '@/db';
 import type { Run } from '@/db/types';
 import { Button } from '@/components/Button';
 import { Card, SectionTitle } from '@/components/Card';
+import { HR_ERROR, HrField, parseHr } from '@/components/HrField';
 import { RpePicker } from '@/components/RpePicker';
 import { RunSummary } from '@/components/RunSummary';
 import { StatTile } from '@/components/StatTile';
 import { colors, radius, spacing, type } from '@/theme';
 
-// S6 러닝 상세: 지난 러닝 하나의 경로·지표·구간, 체감 강도(RPE) 입력·수정, 그리고 삭제
+// S6 러닝 상세: 지난 러닝 하나의 경로·지표·구간, 체감 강도(RPE)·평균 심박 입력·수정, 그리고 삭제
 export default function RunDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [run, setRun] = useState<Run | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [hrText, setHrText] = useState('');
 
   useEffect(() => {
     runsDb
       .get(Number(id))
-      .then(setRun)
+      .then((r) => {
+        setRun(r);
+        setHrText(r.avg_hr != null ? String(r.avg_hr) : '');
+      })
       .catch(() => setError('러닝 기록을 불러오지 못했습니다.'));
   }, [id]);
 
@@ -45,6 +50,21 @@ export default function RunDetailScreen() {
       setRun(await runsDb.feedback(run.id, { rpe }));
     } catch {
       setRun(before);
+      Alert.alert('저장하지 못했습니다', '잠시 후 다시 시도해 주세요.');
+    }
+  };
+
+  const saveHr = async () => {
+    if (!run) return;
+    const hr = parseHr(hrText);
+    if (hr === 'invalid') {
+      Alert.alert('심박을 확인해 주세요', HR_ERROR);
+      return;
+    }
+    if (hr === run.avg_hr) return;
+    try {
+      setRun(await runsDb.feedback(run.id, { avg_hr: hr }));
+    } catch {
       Alert.alert('저장하지 못했습니다', '잠시 후 다시 시도해 주세요.');
     }
   };
@@ -77,6 +97,9 @@ export default function RunDetailScreen() {
 
       <SectionTitle title="체감 강도 (RPE)" />
       <Card>
+        <View style={styles.hr}>
+          <HrField value={hrText} onChangeText={setHrText} onCommit={() => void saveHr()} />
+        </View>
         <RpePicker value={run.rpe} onChange={(v) => void pickRpe(v)} />
         {run.load != null || run.avg_hr != null ? (
           <View style={styles.grid}>
@@ -110,6 +133,7 @@ const styles = StyleSheet.create({
   },
   errorText: { ...type.body, color: colors.textSecondary },
   container: { padding: spacing.lg, paddingBottom: spacing.xxxl },
+  hr: { marginBottom: spacing.lg },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.md },
   memo: {
     ...type.body,

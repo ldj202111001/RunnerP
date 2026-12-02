@@ -354,6 +354,23 @@ await check('RPE 입력: 부하 = 분 × RPE, 메모, 지우기, 입력 검사',
   await deleteRun(db, run.id);
 });
 
+await check('평균 심박 직접 입력: 저장·지우기·입력 검사, 심박계 있음으로 표시', async () => {
+  const run = await createRun(db, runBody('2026-11-29T22:00:00Z', 5000, 30 * 60));
+  await updateProfile(db, { has_hr_monitor: false });
+  let r = await saveFeedback(db, run.id, { avg_hr: 152 });
+  assert.equal(r.avg_hr, 152);
+  assert.equal(r.rpe, null); // 다른 필드는 그대로
+  assert.equal((await getProfile(db)).has_hr_monitor, true);
+  r = await saveFeedback(db, run.id, { rpe: 6 });
+  assert.equal(r.avg_hr, 152); // RPE만 바꿔도 심박 유지
+  r = await saveFeedback(db, run.id, { avg_hr: null });
+  assert.equal(r.avg_hr, null);
+  await assert.rejects(saveFeedback(db, run.id, { avg_hr: 30 }), ValidationError);
+  await assert.rejects(saveFeedback(db, run.id, { avg_hr: 250 }), ValidationError);
+  await assert.rejects(saveFeedback(db, run.id, { avg_hr: 150.5 }), ValidationError);
+  await deleteRun(db, run.id);
+});
+
 await check('강도 판단 순서: 심박 → RPE → 페이스 (RPE를 입력하면 다음 추천이 바뀜)', async () => {
   const lv = zones.estimateLevel([], 25 * 60, new Date());
   const t = zones.zoneTable(lv.vdot, 190);
