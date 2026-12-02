@@ -37,6 +37,8 @@
         "expo-build-properties",
         {
           "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false,
             "extraMavenRepos": [
               "https://repository.map.naver.com/archive/maven"
             ]
