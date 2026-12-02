@@ -162,7 +162,7 @@ export default function RunTrackingScreen() {
             <Text style={styles.idleTitle}>달릴 준비 되셨나요?</Text>
             {rec ? (
               <View style={styles.recBox}>
-                <NextRunCard rec={rec} onPress={() => router.navigate('/today')} />
+                <NextRunCard inset rec={rec} onPress={() => router.navigate('/today')} />
                 <RecapLines rec={rec} />
               </View>
             ) : (
@@ -200,19 +200,19 @@ export default function RunTrackingScreen() {
 
         {view.error ? <Text style={styles.error}>{view.error}</Text> : null}
 
-        <View style={[styles.controls, !showMetrics && styles.controlsIdle]}>
-          {view.status === 'idle' ? (
-            <RoundButton
-              icon="play"
-              label="시작"
-              size={72}
-              onPress={() => {
-                setFollow(true);
-                void start();
-              }}
-            />
-          ) : view.status === 'starting' ? (
-            <RoundButton icon="play" label="GPS 준비 중" size={72} loading onPress={() => {}} />
+        {view.status === 'idle' ? (
+          <Button
+            style={styles.startButton}
+            label="달리기 시작"
+            onPress={() => {
+              setFollow(true);
+              void start();
+            }}
+          />
+        ) : (
+        <View style={styles.controls}>
+          {view.status === 'starting' ? (
+            <RoundButton icon="play" label="GPS 준비 중" loading onPress={() => {}} />
           ) : view.status === 'running' ? (
             <RoundButton icon="pause" label="일시정지" bg={colors.ink} onPress={() => void pause()} />
           ) : (
@@ -222,11 +222,12 @@ export default function RunTrackingScreen() {
             </>
           )}
         </View>
+        )}
 
         {view.status === 'idle' && pending ? (
           <Button
             variant="secondary"
-            icon="save-outline"
+            size="md"
             style={styles.retry}
             label={`저장 안 된 기록 다시 저장하기 (${formatKm(pending.distance_m)} km)`}
             onPress={() => void saveRun(pending)}
@@ -359,11 +360,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     ...shadow.float,
   },
-  panelIdle: { paddingTop: spacing.lg },
+  panelIdle: { paddingTop: spacing.xl },
   idleHeader: { alignItems: 'stretch', gap: spacing.md },
   recBox: { gap: spacing.sm },
-  idleTitle: { ...type.h3, fontSize: 19, color: colors.text, textAlign: 'center' },
-  idleSub: { ...type.body, color: colors.textSecondary, textAlign: 'center', marginTop: -spacing.sm },
+  idleTitle: { ...type.h2, color: colors.text, paddingHorizontal: spacing.xs },
+  idleSub: { ...type.body, color: colors.muted, marginTop: -spacing.sm, paddingHorizontal: spacing.xs },
   handleArea: { alignItems: 'center', paddingTop: spacing.md, paddingBottom: spacing.lg },
   handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border },
   compact: {
@@ -384,9 +385,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  pausedText: { ...type.overline, color: colors.warning },
+  pausedText: { ...type.label, color: colors.warning },
   main: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6 },
-  distance: { ...type.display, fontSize: 72, color: colors.text },
+  distance: { ...type.display, fontSize: 72, fontWeight: '800', color: colors.text },
   unit: { ...type.h3, color: colors.muted },
   row: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
   rowItem: { flex: 1, flexDirection: 'row', alignItems: 'center' },
@@ -406,6 +407,6 @@ const styles = StyleSheet.create({
     gap: spacing.xxxl,
     marginTop: spacing.xl,
   },
-  controlsIdle: { marginTop: spacing.lg },
-  retry: { marginTop: spacing.lg },
+  startButton: { marginTop: spacing.xl },
+  retry: { marginTop: spacing.sm },
 });

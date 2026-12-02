@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState, type ComponentProps } from 'react';
+import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,22 +15,19 @@ import { formatDate, formatDuration, parseDuration, toISODate } from '@/utils/fo
 
 type Step = 'type' | 'detail' | 'level' | 'done';
 
-const TYPES: { value: GoalType; icon: ComponentProps<typeof Ionicons>['name']; title: string; desc: string }[] = [
+const TYPES: { value: GoalType; title: string; desc: string }[] = [
   {
     value: 'HEALTH',
-    icon: 'heart-outline',
     title: '건강하게 꾸준히',
     desc: '직장인·취미 러너. 다음 날 지치지 않을 만큼만 달리며 건강을 챙겨요.',
   },
   {
     value: 'IMPROVE',
-    icon: 'trending-up-outline',
     title: '기록 단축',
     desc: '대회는 없지만 5K·10K 기록을 줄이고 싶어요.',
   },
   {
     value: 'RACE',
-    icon: 'trophy-outline',
     title: '대회 준비',
     desc: '대회 날짜에 맞춰 최고 기록을 노려요. 강도 높은 훈련도 포함돼요.',
   },
@@ -151,13 +148,15 @@ export default function GoalSetupScreen() {
                     accessibilityState={{ selected }}
                     style={[styles.option, selected && styles.optionSelected]}
                   >
-                    <View style={[styles.optionIcon, selected && styles.optionIconSelected]}>
-                      <Ionicons name={t.icon} size={22} color={selected ? '#fff' : colors.primary} />
-                    </View>
                     <View style={styles.optionText}>
                       <Text style={styles.optionTitle}>{t.title}</Text>
                       <Text style={styles.optionDesc}>{t.desc}</Text>
                     </View>
+                    <Ionicons
+                      name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                      size={24}
+                      color={selected ? colors.primary : colors.subtle}
+                    />
                   </Pressable>
                 );
               })}
@@ -207,7 +206,6 @@ export default function GoalSetupScreen() {
 
             <Text style={styles.label}>최근 5K 기록 (선택)</Text>
             <TextField
-              icon="stopwatch-outline"
               placeholder="예: 28:30 · 모르면 비워 두세요"
               keyboardType="numbers-and-punctuation"
               value={recent5k}
@@ -229,11 +227,11 @@ export default function GoalSetupScreen() {
               <View style={styles.hrFields}>
                 <View style={styles.hrField}>
                   <Text style={styles.smallLabel}>출생 연도</Text>
-                  <TextField icon="calendar-outline" placeholder="예: 1998" keyboardType="number-pad" maxLength={4} value={birthYear} onChangeText={setBirthYear} />
+                  <TextField placeholder="예: 1998" keyboardType="number-pad" maxLength={4} value={birthYear} onChangeText={setBirthYear} />
                 </View>
                 <View style={styles.hrField}>
                   <Text style={styles.smallLabel}>최대 심박 (알면)</Text>
-                  <TextField icon="heart-outline" placeholder="예: 190" keyboardType="number-pad" maxLength={3} value={maxHr} onChangeText={setMaxHr} />
+                  <TextField placeholder="예: 190" keyboardType="number-pad" maxLength={3} value={maxHr} onChangeText={setMaxHr} />
                 </View>
               </View>
             ) : null}
@@ -332,39 +330,31 @@ function SummaryRow({ label, value, strong }: { label: string; value: string; st
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  scroll: { flexGrow: 1, paddingHorizontal: spacing.xxl, paddingTop: spacing.lg },
+  screen: { flex: 1, backgroundColor: colors.surface },
+  scroll: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
   dots: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.xxl },
-  dot: { flex: 1, height: 4, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt },
+  dot: { flex: 1, height: 3, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt },
   dotActive: { backgroundColor: colors.primary },
-  title: { ...type.h2, color: colors.text },
-  subtitle: { ...type.body, color: colors.textSecondary, marginTop: spacing.sm },
-  label: { ...type.bodyStrong, color: colors.text, marginTop: spacing.xxl, marginBottom: spacing.md },
+  title: { ...type.title, color: colors.text },
+  subtitle: { ...type.body, color: colors.muted, marginTop: spacing.sm },
+  label: { ...type.label, color: colors.textSecondary, marginTop: spacing.xxl, marginBottom: spacing.sm },
   note: { ...type.caption, color: colors.muted, marginTop: spacing.xl },
   options: { gap: spacing.md, marginTop: spacing.xxl },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
-    padding: spacing.lg,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.lg + 2,
     borderRadius: radius.lg,
     borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: colors.surfaceAlt,
+    backgroundColor: colors.surfaceAlt,
   },
-  optionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  optionIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primarySoft,
-  },
-  optionIconSelected: { backgroundColor: colors.primary },
+  optionSelected: { borderColor: colors.primary, backgroundColor: colors.surface },
   optionText: { flex: 1 },
   optionTitle: { ...type.h3, color: colors.text },
-  optionDesc: { ...type.caption, color: colors.textSecondary, marginTop: 2, lineHeight: 18 },
+  optionDesc: { ...type.caption, color: colors.muted, marginTop: 4, lineHeight: 18 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
     minWidth: 64,
@@ -378,7 +368,7 @@ const styles = StyleSheet.create({
   chipPressed: { backgroundColor: colors.border },
   chipText: { ...type.bodyStrong, color: colors.textSecondary },
   chipTextSelected: { color: '#fff' },
-  dateCard: { alignItems: 'center' },
+  dateCard: { alignItems: 'center', backgroundColor: colors.surfaceAlt },
   dateText: { ...type.h3, color: colors.text },
   dateHint: { ...type.caption, color: colors.muted, marginTop: spacing.xs },
   dateButtons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
@@ -410,9 +400,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.xxl,
     marginBottom: spacing.xl,
   },
-  summary: { marginTop: spacing.xl, gap: spacing.md },
+  summary: { marginTop: spacing.xl, gap: spacing.md, backgroundColor: colors.surfaceAlt },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  summaryLabel: { ...type.body, color: colors.textSecondary },
+  summaryLabel: { ...type.body, color: colors.muted },
   summaryValue: { ...type.bodyStrong, color: colors.text },
   summaryStrong: { color: colors.primary, fontSize: 17 },
 });

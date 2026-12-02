@@ -1,4 +1,4 @@
-// 체감 강도(RPE) 1–10 고르기. 숫자 색은 그 RPE가 해당하는 존 색 (1–2 Z1 … 9–10 Z5)
+// 체감 강도(RPE) 1–10 고르기. 고르기 전엔 회색, 고르면 그 RPE가 해당하는 존 색 (1–2 Z1 … 9–10 Z5)
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -46,11 +46,11 @@ export function RpePicker({ value, onChange, disabled }: Props) {
                 accessibilityLabel={`RPE ${n}, ${RPE_LABELS[n]}`}
                 style={({ pressed }) => [
                   styles.cell,
-                  { backgroundColor: selected ? c.fg : c.bg },
+                  { backgroundColor: selected ? c.fg : colors.surfaceAlt },
                   pressed && !selected && styles.pressed,
                 ]}
               >
-                <Text style={[styles.num, { color: selected ? '#fff' : c.fg }]}>{n}</Text>
+                <Text style={[styles.num, { color: selected ? '#fff' : colors.textSecondary }]}>{n}</Text>
               </Pressable>
             );
           })}
@@ -67,8 +67,8 @@ const styles = StyleSheet.create({
   root: { gap: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.sm },
   cell: { flex: 1, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  pressed: { opacity: 0.7 },
+  pressed: { backgroundColor: colors.pressed },
   num: { ...type.h3, fontVariant: ['tabular-nums'] },
-  desc: { ...type.bodyStrong, color: colors.text, textAlign: 'center', marginTop: spacing.xs },
-  descEmpty: { ...type.caption, color: colors.muted },
+  desc: { ...type.bodyStrong, color: colors.text, textAlign: 'center', marginTop: spacing.sm },
+  descEmpty: { ...type.body, color: colors.muted },
 });

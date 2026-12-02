@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -76,7 +75,6 @@ export default function RunResultScreen() {
   if (error) {
     return (
       <View style={styles.center}>
-        <Ionicons name="cloud-offline-outline" size={40} color={colors.muted} />
         <Text style={styles.errorText}>{error}</Text>
         <Button variant="secondary" label="홈으로" onPress={() => router.dismissTo('/')} />
       </View>
@@ -107,7 +105,6 @@ export default function RunResultScreen() {
           <RpePicker value={run.rpe} onChange={(v) => void pickRpe(v)} />
           {run.load != null ? <Text style={styles.load}>훈련 부하 {run.load} (분 × RPE)</Text> : null}
           <TextField
-            icon="create-outline"
             placeholder="메모 (선택) · 예: 다리가 무거웠음"
             value={memo}
             onChangeText={setMemo}
@@ -128,7 +125,6 @@ export default function RunResultScreen() {
         <Button
           label={run.rpe == null && !hasHr ? '건너뛰고 완료' : '완료'}
           variant={run.rpe == null && !hasHr ? 'secondary' : undefined}
-          icon="checkmark"
           loading={saving}
           onPress={() => void finish()}
         />
@@ -148,18 +144,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   errorText: { ...type.body, color: colors.textSecondary },
-  container: { padding: spacing.xl, paddingBottom: spacing.xxxl },
+  container: { padding: spacing.lg, paddingBottom: spacing.xxxl },
 
   feedback: { gap: spacing.lg },
-  hint: { ...type.caption, color: colors.textSecondary, lineHeight: 18 },
+  hint: { ...type.body, color: colors.muted },
   load: { ...type.caption, color: colors.muted, textAlign: 'center', marginTop: -spacing.sm },
   saveError: { ...type.caption, color: colors.danger },
 
   footer: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    backgroundColor: colors.surface,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    backgroundColor: colors.background,
   },
 });

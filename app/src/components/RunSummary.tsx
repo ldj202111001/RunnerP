@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -12,7 +11,7 @@ import { formatDateTime, formatDuration, formatKm, formatPace } from '@/utils/fo
 
 interface Props {
   run: Run;
-  badge?: string; // 요약 카드 왼쪽 위 표시 (예: "러닝 완료")
+  badge?: string; // 요약 덩어리 맨 위 한 줄 (예: "러닝 완료")
 }
 
 // 러닝 1건의 요약·경로·상세 지표·코스 지형·1km 구간 (결과 화면과 러닝 상세가 함께 씀)
@@ -23,15 +22,8 @@ export function RunSummary({ run, badge }: Props) {
   return (
     <>
       <Card style={styles.hero}>
-        <View style={styles.heroTop}>
-          {badge ? (
-            <View style={styles.badge}>
-              <Ionicons name="checkmark" size={14} color="#fff" />
-              <Text style={styles.badgeText}>{badge}</Text>
-            </View>
-          ) : null}
-          <Text style={styles.date}>{formatDateTime(run.started_at)}</Text>
-        </View>
+        {badge ? <Text style={styles.badge}>{badge}</Text> : null}
+        <Text style={styles.date}>{formatDateTime(run.started_at)}</Text>
         <View style={styles.heroMain}>
           <Text style={styles.heroDistance}>{formatKm(run.distance_m)}</Text>
           <Text style={styles.heroUnit}>km</Text>
@@ -40,71 +32,39 @@ export function RunSummary({ run, badge }: Props) {
           <HeroMetric label="시간" value={formatDuration(run.duration_sec * 1000)} />
           <HeroMetric label="평균 페이스" value={formatPace(run.avg_pace_sec_per_km)} />
         </View>
-      </Card>
-
-      {route.length > 0 ? (
-        <>
-          <SectionTitle title="경로" />
+        {route.length > 0 ? (
           <View style={styles.map}>
             <RouteMap points={route} />
           </View>
-        </>
-      ) : null}
+        ) : null}
+      </Card>
 
       <SectionTitle title="상세 지표" />
       <Card style={styles.grid}>
-        <StatTile icon="trending-up" label="상승 고도" value={String(run.elevation_gain_m)} unit="m" tint={colors.success} />
+        <StatTile label="상승 고도" value={String(run.elevation_gain_m)} unit="m" />
         <StatTile
-          icon="trending-down"
           label="하강 고도"
           value={run.elevation_loss_m != null ? String(run.elevation_loss_m) : '-'}
           unit={run.elevation_loss_m != null ? 'm' : undefined}
-          tint={colors.info}
         />
-        <StatTile icon="footsteps" label="걸음수" value={run.steps != null ? run.steps.toLocaleString() : '-'} />
+        <StatTile label="걸음수" value={run.steps != null ? run.steps.toLocaleString() : '-'} />
         <StatTile
-          icon="pulse"
           label="케이던스"
           value={run.cadence_spm != null ? String(run.cadence_spm) : '-'}
           unit={run.cadence_spm != null ? 'spm' : undefined}
-          tint={colors.warning}
         />
-      </Card>
-
-      {hasTerrain ? (
-        <>
-          <SectionTitle title="코스 지형" />
-          <Card style={styles.grid}>
+        {hasTerrain ? (
+          <>
+            <StatTile label="고도 범위" value={`${run.min_altitude_m}–${run.max_altitude_m}`} unit="m" />
             <StatTile
-              icon="analytics"
-              label="고도 범위"
-              value={`${run.min_altitude_m}–${run.max_altitude_m}`}
-              unit="m"
-              tint={colors.info}
-            />
-            <StatTile
-              icon="git-commit"
-              label="최대 경사 (오르막 / 내리막)"
+              label="최대 경사 (오르막/내리막)"
               value={`${formatGrade(run.max_grade_pct!)} / ${formatGrade(run.min_grade_pct!)}`}
-              tint={colors.warning}
             />
-            <StatTile
-              icon="arrow-up"
-              label="오르막 (3%+)"
-              value={formatKm(run.uphill_distance_m ?? 0)}
-              unit="km"
-              tint={colors.success}
-            />
-            <StatTile
-              icon="arrow-down"
-              label="내리막 (3%+)"
-              value={formatKm(run.downhill_distance_m ?? 0)}
-              unit="km"
-              tint={colors.info}
-            />
-          </Card>
-        </>
-      ) : null}
+            <StatTile label="오르막 (3%+)" value={formatKm(run.uphill_distance_m ?? 0)} unit="km" />
+            <StatTile label="내리막 (3%+)" value={formatKm(run.downhill_distance_m ?? 0)} unit="km" />
+          </>
+        ) : null}
+      </Card>
 
       {run.splits.length > 0 ? (
         <>
@@ -125,13 +85,13 @@ function formatGrade(pct: number): string {
 function HeroMetric({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.heroMetric}>
-      <Text style={styles.heroMetricValue}>{value}</Text>
       <Text style={styles.heroMetricLabel}>{label}</Text>
+      <Text style={styles.heroMetricValue}>{value}</Text>
     </View>
   );
 }
 
-// 구간별 페이스 막대: 가장 빠른 구간이 가장 길고 강조색입니다.
+// 구간별 페이스 막대: 가장 빠른 구간이 가장 길고 포인트 색입니다.
 function Splits({ splits }: { splits: Split[] }) {
   const paces = splits.map((s) => s.pace_sec_per_km).filter((p) => p > 0);
   const fastest = paces.length ? Math.min(...paces) : 0;
@@ -139,7 +99,7 @@ function Splits({ splits }: { splits: Split[] }) {
   return (
     <View style={styles.splits}>
       <View style={styles.splitRow}>
-        <Text style={[styles.splitHead, styles.splitKm]}>KM</Text>
+        <Text style={[styles.splitHead, styles.splitKm]}>km</Text>
         <Text style={[styles.splitHead, styles.splitPace]}>페이스</Text>
         <View style={styles.splitBarWrap} />
         <Text style={[styles.splitHead, styles.splitElev]}>고도</Text>
@@ -157,7 +117,7 @@ function Splits({ splits }: { splits: Split[] }) {
               <View
                 style={[
                   styles.splitBar,
-                  { width: `${Math.max(ratio * 100, 8)}%`, backgroundColor: best ? colors.primary : '#FFB8A6' },
+                  { width: `${Math.max(ratio * 100, 8)}%`, backgroundColor: best ? colors.primary : colors.border },
                 ]}
               />
             </View>
@@ -173,52 +133,35 @@ function Splits({ splits }: { splits: Split[] }) {
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: radius.xl, padding: spacing.xl },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.primary,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  badgeText: { ...type.caption, fontWeight: '700', color: '#fff' },
+  hero: { padding: spacing.xxl - 4 },
+  badge: { ...type.label, color: colors.primary, marginBottom: 4 },
   date: { ...type.caption, color: colors.muted },
-  heroMain: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: spacing.lg },
+  heroMain: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: spacing.xs },
   heroDistance: { ...type.display, color: colors.text },
-  heroUnit: { ...type.h3, color: colors.muted },
-  heroRow: {
-    flexDirection: 'row',
-    marginTop: spacing.lg,
-    paddingTop: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
+  heroUnit: { ...type.h2, color: colors.muted },
+  heroRow: { flexDirection: 'row', marginTop: spacing.lg },
   heroMetric: { flex: 1 },
-  heroMetricValue: { ...type.stat, color: colors.text },
-  heroMetricLabel: { ...type.caption, color: colors.muted, marginTop: 2 },
+  heroMetricLabel: { ...type.caption, color: colors.muted },
+  heroMetricValue: { ...type.stat, color: colors.text, marginTop: 4 },
 
   map: {
-    height: 220,
+    height: 200,
     borderRadius: radius.lg,
     overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
     backgroundColor: colors.surfaceAlt,
+    marginTop: spacing.xl,
   },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: spacing.sm },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: spacing.md },
 
-  splits: { gap: spacing.sm },
+  splits: { gap: spacing.md },
   splitRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  splitHead: { ...type.overline, color: colors.muted },
+  splitHead: { ...type.caption, color: colors.muted },
   splitText: { ...type.bodyStrong, color: colors.text, fontVariant: ['tabular-nums'] },
   splitKm: { width: 24 },
   splitPace: { width: 52 },
   splitBest: { color: colors.primary },
   splitBarWrap: { flex: 1 },
-  splitBar: { height: 10, borderRadius: radius.pill },
-  splitElev: { width: 48, textAlign: 'right', color: colors.textSecondary },
+  splitBar: { height: 8, borderRadius: radius.pill },
+  splitElev: { width: 48, textAlign: 'right', color: colors.muted },
 });

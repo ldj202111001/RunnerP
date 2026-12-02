@@ -28,13 +28,17 @@ function RootNavigator() {
       screenOptions={{
         headerStyle: { backgroundColor: colors.background },
         headerShadowVisible: false,
+        headerTitleAlign: 'left',
         headerTitleStyle: { ...type.h3, color: colors.text },
         headerTintColor: colors.text,
         contentStyle: { backgroundColor: colors.background },
       }}
     >
       <Stack.Protected guard={status !== 'ready'}>
-        <Stack.Screen name="goal-setup" options={{ title: '목표 설정' }} />
+        <Stack.Screen
+          name="goal-setup"
+          options={{ title: '', headerStyle: { backgroundColor: colors.surface }, contentStyle: { backgroundColor: colors.surface } }}
+        />
       </Stack.Protected>
 
       <Stack.Protected guard={status === 'ready'}>

@@ -64,7 +64,7 @@ ML (`ml/`, 일단 배제, 코드만 남김):
 
 앱 (`app/src/app/`):
 - 구현: 목표 설정 온보딩(`goal-setup.tsx`: 목적 3종 → 기록·대회만 종목·대회 날짜 → 지금 실력(5K·심박계, 선택) → 요약), 러닝 측정(`(drawer)/index.tsx` + `src/sensors/`의 GPS 필터·걸음수·고도·요약, `src/storage/runBuffer.ts`), 결과 화면(`run-result.tsx`), 기록 목록(`(drawer)/history.tsx`: 이번 달 합계·20개씩 이어 불러오기·당겨서 새로고침), 러닝 상세(`runs/[id].tsx`: 삭제 포함). 결과·상세는 `components/RunSummary.tsx`(요약·경로 지도·지표·코스 지형·1km 구간)를 함께 쓴다
-- UI: 흰색 기반 디자인 토큰(`src/theme.ts`)과 공통 컴포넌트(`src/components/`의 Button·Card·StatTile·TextField·RoundButton), 현재 목표를 보여 주는 옆 메뉴(`(drawer)/_layout.tsx`)
+- UI (2026-12-02 토스식 미니멀로 다시 디자인): 옅은 회색 바탕(`#F2F4F6`) 위에 테두리·그림자 없는 흰 덩어리, 포인트 색은 코랄 하나, 굵기는 700·600·400만, 아이콘은 꼭 필요한 곳만(지표·버튼·입력칸의 장식 아이콘과 이모지 없음). 토큰 `src/theme.ts`, 공통 컴포넌트 `src/components/`(Button: primary·secondary·ghost·danger, Card·SectionTitle·InfoRow, StatTile, TextField, RoundButton), 현재 목표를 보여 주는 옆 메뉴(`(drawer)/_layout.tsx`). 온보딩만 흰 바탕
 - 지도: 네이버 지도(`RunMapNaver.tsx`, 개발 빌드)와 Expo Go용 Leaflet 대체(`RunMapLeaflet.tsx`). 측정 중 지도를 흐리게, 브랜드색 현재 위치 점, 출발·1km 마커. 지난 러닝 경로는 정지 지도 `RouteMap`(Naver/Leaflet, 경로 전체에 맞춤)
 - 측정 화면 지표는 옆으로 넘기는 2페이지: 1) 거리·시간·평균/현재 페이스 2) 케이던스(최근 30초)·걸음수·현재 경사(최근 약 100m)·현재 고도·누적 상승. 측정 중에는 옆 메뉴 스와이프를 끈다
 - 플레이스홀더: 기록 탭의 주간 그래프·예상 기록 추이, 결과 화면의 완주 여부(추천과 실제 러닝 연결)

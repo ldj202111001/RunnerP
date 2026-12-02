@@ -16,14 +16,15 @@ export default function DrawerLayout() {
     <Drawer
       drawerContent={(props) => <DrawerMenu {...props} />}
       screenOptions={{
-        drawerActiveTintColor: colors.primary,
-        drawerActiveBackgroundColor: colors.primarySoft,
-        drawerInactiveTintColor: colors.textSecondary,
+        drawerActiveTintColor: colors.text,
+        drawerActiveBackgroundColor: colors.surfaceAlt,
+        drawerInactiveTintColor: colors.muted,
         drawerLabelStyle: { ...type.bodyStrong, fontSize: 16 },
         drawerItemStyle: { borderRadius: radius.md },
-        drawerStyle: { backgroundColor: colors.surface, width: 300 },
+        drawerStyle: { backgroundColor: colors.surface, width: 288 },
         headerStyle: { backgroundColor: colors.background },
         headerShadowVisible: false,
+        headerTitleAlign: 'left',
         headerTitleStyle: { ...type.h3, color: colors.text },
         headerTintColor: colors.text,
         sceneStyle: { backgroundColor: colors.background },
@@ -34,29 +35,29 @@ export default function DrawerLayout() {
         options={{
           title: '러닝',
           headerShown: false,
-          drawerIcon: ({ color, size }) => <Ionicons name="navigate" size={size} color={color as string} />,
+          drawerIcon: ({ color, size }) => <Ionicons name="navigate-outline" size={size - 2} color={color as string} />,
         }}
       />
       <Drawer.Screen
         name="today"
         options={{
           title: '오늘의 추천',
-          drawerIcon: ({ color, size }) => <Ionicons name="sparkles" size={size} color={color as string} />,
+          drawerIcon: ({ color, size }) => <Ionicons name="flash-outline" size={size - 2} color={color as string} />,
         }}
       />
       <Drawer.Screen
         name="history"
         options={{
           title: '기록',
-          drawerIcon: ({ color, size }) => <Ionicons name="stats-chart" size={size} color={color as string} />,
+          drawerIcon: ({ color, size }) => <Ionicons name="bar-chart-outline" size={size - 2} color={color as string} />,
         }}
       />
       <Drawer.Screen
         name="settings"
         options={{
-          title: '사용자 설정',
+          title: '설정',
           swipeEnabled: false, // 슬라이더를 끌다가 옆 메뉴가 열리지 않도록 (헤더 ☰로 열기)
-          drawerIcon: ({ color, size }) => <Ionicons name="settings" size={size} color={color as string} />,
+          drawerIcon: ({ color, size }) => <Ionicons name="options-outline" size={size - 2} color={color as string} />,
         }}
       />
     </Drawer>
@@ -91,14 +92,12 @@ function DrawerMenu(props: DrawerContentComponentProps) {
       });
   }, []);
 
-  const [title, subtitle] = goal ? describeGoal(goal) : ['러너', '오늘도 가볍게 달려볼까요?'];
+  const [title, subtitle] = goal ? describeGoal(goal) : ['목표 없음', '오늘도 가볍게 달려볼까요?'];
 
   return (
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + spacing.xl }]}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>🏃</Text>
-        </View>
+        <Text style={styles.overline}>내 목표</Text>
         <Text style={styles.name} numberOfLines={1}>
           {title}
         </Text>
@@ -116,23 +115,9 @@ function DrawerMenu(props: DrawerContentComponentProps) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: {
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.xl,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  avatarText: { ...type.h2, color: '#fff' },
-  name: { ...type.h3, color: colors.text },
-  subtitle: { ...type.caption, color: colors.muted, marginTop: 2 },
+  header: { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg },
+  overline: { ...type.label, color: colors.primary },
+  name: { ...type.h1, color: colors.text, marginTop: 4 },
+  subtitle: { ...type.body, color: colors.muted, marginTop: 2 },
   items: { paddingTop: spacing.md, paddingHorizontal: spacing.sm },
 });
