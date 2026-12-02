@@ -1,0 +1,27 @@
+# EAS 빌드 때 올리지 않을 파일 (.gitignore 대신 이 파일이 쓰임). 앱 빌드에는 app/만 필요합니다.
+ml/
+server/
+전체구조설계서.md
+AGENTS.md
+start_phone.bat
+
+# dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# secrets / local data (지도 키는 EAS 환경변수로 들어감)
+.env
+.env*.local
+*.db
+
+# Expo / native / 검사용 빌드
+.expo/
+app/android/
+app/ios/
+app/dist/
+app/web-build/
+app/scripts/.engine-check/
+app/.git.bak/
+.claude/
