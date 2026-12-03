@@ -4,9 +4,11 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { coachDb, goalsDb, profileDb } from '@/db';
+import { Button } from '@/components/Button';
 import { Card, SectionTitle } from '@/components/Card';
 import { StyleSlider } from '@/components/StyleSlider';
 import { NextRunCard } from '@/components/Workout';
+import { seedSampleRuns } from '@/dev/seedRuns';
 import { defaultIntensity, runnerStyle, type Recommendation } from '@/engine/planner';
 import { colors, spacing, type } from '@/theme';
 
@@ -24,6 +26,7 @@ export default function SettingsScreen() {
   const [intensity, setIntensity] = useState<number | null>(null);
   const [preview, setPreview] = useState<Recommendation | null>(null);
   const [saved, setSaved] = useState(false);
+  const [seeding, setSeeding] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
   const request = useRef(0);
 
   const loadPreview = useCallback(async (v?: number) => {
@@ -85,6 +88,28 @@ export default function SettingsScreen() {
         <>
           <SectionTitle title="이 설정이면 다음 러닝은" />
           <NextRunCard rec={preview} onPress={() => router.navigate('/today')} />
+        </>
+      ) : null}
+
+      {__DEV__ ? (
+        <>
+          <SectionTitle title="개발용" />
+          <Button
+            variant="secondary"
+            size="md"
+            label={seeding === 'done' ? '샘플 기록 10개를 넣었어요' : seeding === 'error' ? '실패, 다시 시도' : '샘플 기록 10개 넣기 (청주 무심천)'}
+            loading={seeding === 'busy'}
+            disabled={seeding === 'busy' || seeding === 'done'}
+            onPress={() => {
+              setSeeding('busy');
+              seedSampleRuns()
+                .then(() => {
+                  setSeeding('done');
+                  void loadPreview();
+                })
+                .catch(() => setSeeding('error'));
+            }}
+          />
         </>
       ) : null}
     </ScrollView>
